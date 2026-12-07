@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>常備藥點班</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1f6f78">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <style>
   :root { --bg:#f3f6f7; --card:#fff; --ink:#1d2b30; --mute:#64767c; --line:#dbe3e6; --pri:#1f6f78; --pri2:#e3f1f2;
           --ok:#2e7d4f; --okbg:#e1f3e6; --warn:#9a6b00; --warnbg:#fdf1d6; --bad:#b23a3a; --badbg:#fce4e4; }
@@ -352,14 +357,19 @@ async function doLogin() {
       needSet = true; $('pinWrap').classList.add('hide'); $('setPinWrap').classList.remove('hide');
       $('loginErr').textContent = ''; toast(r.name + '，請先設定密碼'); $('newPin').focus(); return;
     }
-    ME = r; needSet = false; $('pin').value = $('newPin').value = $('newPin2').value = '';
+    ME = r; needSet = false; try { sessionStorage.setItem('me', JSON.stringify(r)); } catch (e) {} $('pin').value = $('newPin').value = $('newPin2').value = '';
     $('pinWrap').classList.toggle('hide', !BOOT.settings.requirePin); $('setPinWrap').classList.add('hide');
     lastActive = Date.now();
-    await refresh(); renderHome(); show('vHome');
+    await refresh(); renderHome(); show('vHome'); goParam();
   } catch (e) { $('loginErr').textContent = e.message; }
   finally { busy(btn, false); }
 }
+function goParam() {
+  const g = new URLSearchParams(location.search).get('go');
+  if (g && ['use', 'on', 'off', 'refill'].includes(g)) { history.replaceState(null, '', location.pathname); go(g); }
+}
 function logout() {
+  try { sessionStorage.removeItem('me'); } catch (e) {}
   ME = null; ST = null; ADMIN = null; AD = null; Scanner.close(); $('modal').classList.add('hide');
   $('empId').value = ''; $('pin').value = ''; needSet = false;
   $('pinWrap').classList.toggle('hide', !(BOOT && BOOT.settings.requirePin)); $('setPinWrap').classList.add('hide');
@@ -777,7 +787,15 @@ function applyBoot() {
 async function boot() {
   try { BOOT = await api('boot'); applyBoot(); }
   catch (e) { $('loginErr').textContent = '無法連線到系統：' + e.message; }
-  if (location.hash === '#admin') show('vAdminLogin'); else show('vLogin');
+  if (location.hash === '#admin') { show('vAdminLogin'); return; }
+  let saved = null; try { saved = JSON.parse(sessionStorage.getItem('me') || 'null'); } catch (e) {}
+  if (saved && BOOT) {
+    ME = saved;
+    try { await refresh(); renderHome(); show('vHome'); goParam(); return; } catch (e) { ME = null; }
+  }
+  show('vLogin');
+  if (new URLSearchParams(location.search).get('go')) $('loginErr').textContent = '';
+  setTimeout(() => $('empId').focus(), 100);
 }
 $('loginBtn').onclick = doLogin;
 ['empId', 'pin', 'newPin2'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); }));
@@ -785,7 +803,10 @@ $('logoutBtn').onclick = logout;
 $('homeBtn').onclick = async () => { try { await refresh(); } catch (e) {} renderHome(); show('vHome'); };
 $('countSubmit').onclick = submitCount;
 $('checkAll').onclick = () => $('orderList').querySelectorAll('[data-oid]').forEach(x => x.checked = true);
-$('scanPt').onclick = async () => { const v = await Scanner.open('掃描病人 QR code'); if (v) setMrn(v); };
+$('scanPt').onclick = async () => {
+  const v = await Scanner.open('掃描病人 QR code');
+  if (v && setMrn(v) && !Object.keys(useItems).some(k => useItems[k].qty > 0)) setTimeout(scanDrugLoop, 400);
+};
 $('mrnInput').addEventListener('change', e => { if (e.target.value.trim()) setMrn(e.target.value); });
 $('scanDrug').onclick = scanDrugLoop;
 $('useSubmit').onclick = submitUse;

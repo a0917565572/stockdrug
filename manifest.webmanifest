@@ -1,0 +1,20 @@
+{
+  "name": "內視鏡室 常備藥點班",
+  "short_name": "常備藥點班",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f3f6f7",
+  "theme_color": "#1f6f78",
+  "lang": "zh-Hant-TW",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ],
+  "shortcuts": [
+    { "name": "使用登記（掃描）", "short_name": "使用登記", "url": "./?go=use", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "上班點班", "short_name": "上班點班", "url": "./?go=on", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "下班核算", "short_name": "下班核算", "url": "./?go=off", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] }
+  ]
+}
