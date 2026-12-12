@@ -71,6 +71,18 @@
   footer { text-align:center; color:var(--mute); font-size:12px; padding:20px 10px 30px; }
   #modal { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:45; display:flex; align-items:center; justify-content:center; padding:16px; }
   #modal .card { width:min(520px,100%); max-height:86vh; overflow:auto; }
+  /* 掃描站 */
+  #vStation { max-width:1100px; margin:0 auto; }
+  .st-top { display:flex; gap:12px; align-items:stretch; flex-wrap:wrap; }
+  .st-who { flex:1; min-width:220px; }
+  .st-cam { width:300px; max-width:100%; position:relative; }
+  .st-cam video { width:100%; border-radius:12px; background:#000; aspect-ratio:4/3; object-fit:cover; }
+  .st-pt { font-size:34px; font-weight:800; letter-spacing:1px; }
+  .st-items .it { display:flex; justify-content:space-between; align-items:center; font-size:28px; font-weight:700; padding:12px 6px; border-bottom:1px solid var(--line); }
+  .st-items .it b { font-size:40px; color:var(--pri); }
+  #stMsg { font-size:24px; font-weight:800; padding:16px; border-radius:12px; text-align:center; margin-bottom:12px; background:var(--pri2); color:var(--pri); transition:background .2s; }
+  #stMsg.ok { background:var(--okbg); color:var(--ok); } #stMsg.bad { background:var(--badbg); color:var(--bad); } #stMsg.warn { background:var(--warnbg); color:var(--warn); }
+  .st-hint { font-size:15px; color:var(--mute); line-height:1.8; }
   /* 列印 */
   #printArea { display:none; }
   @media print {
@@ -90,6 +102,12 @@
     #printArea .red { color:#b00; font-weight:700; }
     #printArea .pb { page-break-before:always; }
     #printArea .sign { margin-top:14px; display:flex; justify-content:space-between; }
+    #printArea .cards { display:flex; flex-wrap:wrap; gap:6mm; }
+    #printArea .qc { width:58mm; border:1px dashed #888; padding:4mm; text-align:center; page-break-inside:avoid; }
+    #printArea .qc svg { width:44mm; height:44mm; }
+    #printArea .qc .t { font-size:15px; font-weight:800; margin-top:2mm; }
+    #printArea .qc .s { font-size:10px; color:#444; }
+    #printArea .qc.done { border:3px solid #2e7d4f; } #printArea .qc.undo { border:3px solid #b23a3a; } #printArea .qc.clear { border:3px solid #9a6b00; }
   }
 </style>
 </head>
@@ -121,6 +139,7 @@
       <button id="loginBtn" class="pri wide">登入</button>
       <div id="loginErr" class="err"></div>
     </div>
+    <button id="toStation" class="wide" style="margin-bottom:10px">🖐 開啟檢查室掃描站（免手持）</button>
     <p class="muted" style="text-align:center">護理長請由 <a href="#" id="toAdmin">管理後台</a> 登入</p>
   </section>
 
@@ -193,6 +212,41 @@
     </div>
   </section>
 
+  <!-- 掃描站 -->
+  <section id="vStation" class="hide">
+    <div id="stMsg">請掃描您的員工條碼卡</div>
+    <div class="st-top">
+      <div class="card st-who" style="margin:0">
+        <div class="muted">掃描站</div>
+        <div style="font-size:22px;font-weight:800" id="stRoom">—</div>
+        <div class="muted" style="margin-top:8px">登錄人員</div>
+        <div style="font-size:22px;font-weight:800" id="stStaff">尚未登入</div>
+        <div class="muted" style="margin-top:8px">今日本站已登記</div>
+        <div style="font-size:22px;font-weight:800" id="stCount">0 位病人</div>
+      </div>
+      <div class="st-cam card" style="margin:0;padding:8px">
+        <video id="stVideo" playsinline muted></video>
+        <div class="row" style="margin-top:6px"><button id="stCamBtn" style="flex:1;padding:6px">📷 相機：開</button><button id="stFlip" style="padding:6px">↺ 鏡頭</button></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <div class="muted">目前病人</div>
+      <div class="st-pt" id="stPt">— 請掃描病人標籤 —</div>
+      <div class="st-items" id="stItems"></div>
+    </div>
+    <div class="card st-hint">
+      ① 上班先掃<b>員工條碼卡</b>　② 掃<b>病人標籤</b>　③ 每用一支藥，拿<b>安瓿條碼</b>過一下（2 支就過 2 次）<br>
+      ④ 掃 <span class="pill p-ok">完成登記</span> 卡送出；直接掃下一位病人標籤，也會自動送出上一位<br>
+      掃錯藥：掃 <span class="pill p-bad">取消上一支</span> 卡　·　整位病人重來：掃 <span class="pill p-warn">清除本病人</span> 卡
+    </div>
+    <div class="row">
+      <label style="margin:0;display:flex;gap:6px;align-items:center;color:var(--ink)"><input type="checkbox" id="stVoice" style="width:auto" checked> 語音提示</label>
+      <button id="stRoomBtn">設定檢查室名稱</button>
+      <span style="flex:1"></span>
+      <button id="stExit" class="danger">結束掃描站</button>
+    </div>
+  </section>
+
   <!-- 後台登入 -->
   <section id="vAdminLogin" class="hide">
     <div class="card">
@@ -251,7 +305,7 @@ async function api(action, data) {
   const res = await fetch(API_URL, { method:'POST', headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body: JSON.stringify({ action, ...(data || {}) }) });
   const j = await res.json();
   if (!j.ok) {
-    if (/登入已逾時/.test(j.error)) { if (/後台/.test(j.error)) { ADMIN = null; show('vAdminLogin'); } else logout(); }
+    if (/登入已逾時/.test(j.error)) { if (/後台/.test(j.error)) { ADMIN = null; show('vAdminLogin'); } else if (!SS.on) logout(); }
     throw new Error(j.error);
   }
   return j.data;
@@ -259,7 +313,7 @@ async function api(action, data) {
 function toast(msg, ms) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), ms || 2500); }
 function buzz() { try { navigator.vibrate && navigator.vibrate(80); } catch (e) {} }
 function show(id) {
-  ['vLogin','vHome','vCount','vUse','vRefill','vAdminLogin','vAdmin'].forEach(v => $(v).classList.toggle('hide', v !== id));
+  ['vLogin','vHome','vCount','vUse','vRefill','vAdminLogin','vAdmin','vStation'].forEach(v => $(v).classList.toggle('hide', v !== id));
   const staff = ['vHome','vCount','vUse','vRefill'].includes(id);
   $('homeBtn').classList.toggle('hide', !(staff && id !== 'vHome'));
   $('logoutBtn').classList.toggle('hide', !(staff || id === 'vAdmin'));
@@ -370,6 +424,7 @@ function goParam() {
 }
 function logout() {
   try { sessionStorage.removeItem('me'); } catch (e) {}
+  if (SS.on) { stCamStop(); SS.on = false; SS.staff = null; }
   ME = null; ST = null; ADMIN = null; AD = null; Scanner.close(); $('modal').classList.add('hide');
   $('empId').value = ''; $('pin').value = ''; needSet = false;
   $('pinWrap').classList.toggle('hide', !(BOOT && BOOT.settings.requirePin)); $('setPinWrap').classList.add('hide');
@@ -697,10 +752,13 @@ function aDrugs() {
 }
 function aStaff() {
   $('aBody').innerHTML = `<div class="card"><h2>新增人員</h2><div class="row"><input id="sId" placeholder="員工編號" style="flex:1;min-width:120px"><input id="sNm" placeholder="姓名" style="flex:1;min-width:120px"><button class="pri" id="sAdd">新增</button></div>
-    <p class="muted">新增後，同仁第一次登入時自己設定 4 位數密碼。忘記密碼請按「重設密碼」。</p></div>
+    <p class="muted">新增後，同仁第一次登入時自己設定 4 位數密碼。忘記密碼請按「重設密碼」。</p>
+    <div class="row"><button id="pCards">🖨 列印人員條碼卡</button><button id="pCtrl">🖨 列印掃描站控制卡</button></div></div>
     <div class="card"><div class="scroll"><table class="list"><tr><th>員工編號</th><th>姓名</th><th>密碼</th><th>啟用</th><th></th></tr>
     ${AD.staff.map(s => `<tr><td>${esc(s.empId)}</td><td>${esc(s.name)}</td><td>${s.hasPin ? '已設定' : '<span class="muted">未設定</span>'}</td><td>${s.active}</td>
       <td><button data-tg="${esc(s.empId)}" style="padding:4px 10px">${s.active === '否' ? '啟用' : '停用'}</button> <button data-rp="${esc(s.empId)}" style="padding:4px 10px">重設密碼</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">尚無人員</td></tr>'}</table></div></div>`;
+  $('pCards').onclick = () => printQrCards(AD.staff.filter(s => s.active !== '否').map(s => ({ text: 'EMP:' + s.empId, t: s.name, s: s.empId + '　掃描站登入卡' })));
+  $('pCtrl').onclick = printControlCards;
   $('sAdd').onclick = async () => {
     try { AD = await api('saveStaff', { token: ADMIN, empId: $('sId').value, name: $('sNm').value, from: $('aFrom').value, to: $('aTo').value }); aStaff(); toast('已新增'); } catch (e) { toast(e.message, 4000); }
   };
@@ -778,6 +836,173 @@ async function exportXlsx() {
   XLSX.writeFile(wb, `常備藥點班紀錄_${$('aFrom').value}_${$('aTo').value}.xlsx`);
 }
 
+/* ===== QR 卡片列印 ===== */
+async function printQrCards(list, extraCls) {
+  try { await loadScript('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js'); } catch (e) { toast('QR 元件載入失敗，請檢查網路'); return; }
+  const svg = t => { const q = qrcode(0, 'M'); q.addData(t); q.make(); return q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); };
+  $('printArea').innerHTML = `<div class="cards">${list.map(c => `<div class="qc ${c.cls || ''}">${svg(c.text)}<div class="t">${esc(c.t)}</div><div class="s">${esc(c.s || '')}</div></div>`).join('')}</div>`;
+  window.print();
+}
+function printControlCards() {
+  const set = [
+    { text: 'CMD:DONE', t: '✔ 完成登記', s: '送出目前病人的用藥', cls: 'done' },
+    { text: 'CMD:UNDO', t: '↩ 取消上一支', s: '掃錯藥時使用', cls: 'undo' },
+    { text: 'CMD:CLEAR', t: '✖ 清除本病人', s: '整位病人重新掃描', cls: 'clear' }
+  ];
+  printQrCards([...set, ...set]);
+}
+
+/* ===== 檢查室掃描站（免手持） ===== */
+const SS = { on: false, staff: null, mrn: '', items: {}, undo: [], last: { code: '', at: 0 }, cam: true, stream: null, timer: null, zx: null, facing: 'environment', keybuf: '', keyAt: 0, done: 0, busy: false };
+const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
+let AC = null;
+function beep(ok) {
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    const tones = ok === 'done' ? [880, 1175] : ok ? [1046] : [330, 247];
+    tones.forEach((f, i) => { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = f; o.type = ok ? 'sine' : 'square';
+      g.gain.setValueAtTime(0.25, AC.currentTime + i * 0.16); g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + i * 0.16 + 0.14);
+      o.connect(g); g.connect(AC.destination); o.start(AC.currentTime + i * 0.16); o.stop(AC.currentTime + i * 0.16 + 0.15); });
+  } catch (e) {}
+  buzz();
+}
+function say(t) {
+  if (!$('stVoice').checked || !('speechSynthesis' in window)) return;
+  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'zh-TW'; u.rate = 1.1; speechSynthesis.speak(u); } catch (e) {}
+}
+function stMsg(t, cls) { const m = $('stMsg'); m.textContent = t; m.className = cls || ''; }
+function stRender() {
+  $('stRoom').textContent = LS.get('stRoom', '（未設定檢查室）');
+  $('stStaff').textContent = SS.staff ? SS.staff.empId + ' ' + SS.staff.name : '尚未登入';
+  $('stCount').textContent = SS.done + ' 位病人';
+  $('stPt').textContent = SS.mrn ? '病歷號 ' + SS.mrn : '— 請掃描病人標籤 —';
+  const drugs = (SS.drugs || BOOT.drugs);
+  const keys = Object.keys(SS.items).filter(k => SS.items[k] > 0);
+  $('stItems').innerHTML = keys.length ? keys.map(k => { const d = drugs.find(x => x.code === k); return `<div class="it"><span>${esc(d ? d.name : k)}</span><b>× ${SS.items[k]}</b></div>`; }).join('')
+    : (SS.mrn ? '<p class="muted" style="font-size:20px">請掃描使用的安瓿條碼</p>' : '');
+  $('stCamBtn').textContent = SS.cam ? '📷 相機：開' : '📷 相機：關';
+  $('stVideo').style.display = SS.cam ? '' : 'none';
+}
+async function openStation() {
+  SS.on = true; SS.mrn = ''; SS.items = {}; SS.undo = []; SS.cam = LS.get('stCam', '1') === '1'; SS.facing = LS.get('stFacing', 'environment');
+  if (ME) { SS.staff = ME; }
+  show('vStation'); $('logoutBtn').classList.add('hide'); $('who').textContent = '掃描站';
+  stMsg(SS.staff ? '請掃描病人標籤' : '請掃描您的員工條碼卡');
+  try { SS.drugs = (await api('boot')).drugs; } catch (e) {}
+  stRender(); if (SS.cam) stCamStart();
+  try { if (navigator.wakeLock) SS.wake = await navigator.wakeLock.request('screen'); } catch (e) {}
+}
+async function closeStation() {
+  if (SS.mrn && Object.keys(SS.items).some(k => SS.items[k] > 0)) {
+    if (!await confirmBox('<h2>目前病人尚未送出</h2><p>要先送出再結束嗎？</p>', '送出並結束')) return;
+    if (!await stSubmit()) return;
+  }
+  stCamStop(); SS.on = false; SS.staff = null; try { SS.wake && SS.wake.release(); } catch (e) {}
+  logout();
+}
+async function stCamStart() {
+  stCamStop();
+  try {
+    SS.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: SS.facing, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    const v = $('stVideo'); v.srcObject = SS.stream; await v.play();
+    if ('BarcodeDetector' in window) {
+      const det = new BarcodeDetector({ formats: ['qr_code','code_128','ean_13','ean_8','code_39','data_matrix','itf','upc_a','upc_e','codabar'] });
+      const tick = async () => { if (!SS.stream) return; try { const r = await det.detect(v); if (r && r.length) stHandle(r[0].rawValue, 'cam'); } catch (e) {} SS.timer = setTimeout(tick, 120); };
+      tick();
+    } else {
+      await loadScript('https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js');
+      SS.zx = new ZXing.BrowserMultiFormatReader();
+      SS.zx.decodeFromStream(SS.stream, v, res => { if (res && SS.stream) stHandle(res.getText(), 'cam'); });
+    }
+  } catch (e) { stMsg('相機無法開啟，可改用掃描器（' + e.message + '）', 'warn'); }
+}
+function stCamStop() {
+  clearTimeout(SS.timer); try { SS.zx && SS.zx.reset(); } catch (e) {} SS.zx = null;
+  if (SS.stream) SS.stream.getTracks().forEach(t => t.stop()); SS.stream = null; $('stVideo').srcObject = null;
+}
+/* 掃描器（鍵盤式）輸入：快速輸入字元＋Enter */
+document.addEventListener('keydown', e => {
+  if (!SS.on || !$('modal').classList.contains('hide')) return;
+  const now = Date.now();
+  if (now - SS.keyAt > 300) SS.keybuf = '';
+  SS.keyAt = now;
+  if (e.key === 'Enter') { const v = SS.keybuf.trim(); SS.keybuf = ''; if (v) { e.preventDefault(); stHandle(v, 'key'); } return; }
+  if (e.key.length === 1) { SS.keybuf += e.key; e.preventDefault(); }
+});
+function classify(raw) {
+  const v = String(raw).trim();
+  if (/^CMD:/i.test(v)) return { kind: 'cmd', v: v.slice(4).toUpperCase() };
+  if (/^EMP:/i.test(v)) return { kind: 'emp', v: v.slice(4).trim().toUpperCase() };
+  if (/^ROOM:/i.test(v)) return { kind: 'room', v: v.slice(5).trim().slice(0, 20) };
+  const d = (SS.drugs || BOOT.drugs).find(x => (x.barcodes || []).includes(v));
+  if (d) return { kind: 'drug', d };
+  if (/^[Tt]\d{3,6}$/.test(v)) return { kind: 'emp', v: v.toUpperCase() };
+  const m = v.match(/^(\d{5,9})(\D.*)?$/);
+  if (m) return { kind: 'pt', v: m[1] };
+  return { kind: 'unknown', v };
+}
+async function stHandle(raw, src) {
+  const now = Date.now();
+  const gap = src === 'cam' ? 1600 : 400;
+  if (raw === SS.last.code && now - SS.last.at < gap) return;
+  SS.last = { code: raw, at: now };
+  if (SS.busy) return;
+  lastActive = now;
+  const c = classify(raw);
+  if (c.kind === 'emp') return stLogin(c.v);
+  if (c.kind === 'room') {
+    if (SS.mrn && Object.keys(SS.items).some(k => SS.items[k] > 0)) { if (!await stSubmit()) return; }
+    LS.set('stRoom', c.v); beep(true); stMsg('本掃描站設定為：' + c.v, 'ok'); say(c.v); stRender(); return;
+  }
+  if (!SS.staff) { beep(false); stMsg('請先掃描您的員工條碼卡', 'bad'); say('請先掃員工卡'); return; }
+  if (c.kind === 'cmd') {
+    if (c.v === 'DONE') return stSubmit();
+    if (c.v === 'UNDO') { const k = SS.undo.pop(); if (!k) { beep(false); stMsg('沒有可以取消的藥品', 'warn'); return; }
+      SS.items[k]--; beep(true); const d = SS.drugs.find(x => x.code === k); stMsg('已取消 ' + short(d.name) + ' 一支', 'warn'); say('取消一支'); stRender(); return; }
+    if (c.v === 'CLEAR') { SS.mrn = ''; SS.items = {}; SS.undo = []; beep(true); stMsg('已清除，請重新掃描病人標籤', 'warn'); say('已清除'); stRender(); return; }
+  }
+  if (c.kind === 'pt') {
+    if (c.v === SS.mrn) { stMsg('病歷號 ' + c.v + '（同一位病人）'); return; }
+    if (SS.mrn && Object.keys(SS.items).some(k => SS.items[k] > 0)) { if (!await stSubmit()) return; }
+    SS.mrn = c.v; SS.items = {}; SS.undo = []; beep(true); stMsg('病人已掃描，請掃安瓿', 'ok'); say('病人已掃描'); stRender(); return;
+  }
+  if (c.kind === 'drug') {
+    if (!SS.mrn) { beep(false); stMsg('請先掃描病人標籤', 'bad'); say('請先掃病人'); return; }
+    SS.items[c.d.code] = (SS.items[c.d.code] || 0) + 1; SS.undo.push(c.d.code);
+    beep(true); stMsg(short(c.d.name) + ' 第 ' + SS.items[c.d.code] + ' 支', 'ok'); say(short(c.d.name) + ' ' + SS.items[c.d.code]); stRender(); return;
+  }
+  beep(false); stMsg('無法辨識的條碼：' + c.v + '（未綁定的藥品請通知護理長）', 'bad'); say('無法辨識');
+}
+async function stLogin(empId) {
+  if (SS.mrn && Object.keys(SS.items).some(k => SS.items[k] > 0)) { if (!await stSubmit()) return; }
+  SS.busy = true; stMsg('登入中…');
+  try {
+    const data = { empId };
+    if (BOOT.settings.requirePin) { SS.busy = false; const pin = await promptBox('<h2>請輸入點班密碼</h2><p class="muted">' + esc(empId) + '</p>', '4 位數密碼'); if (!pin) { stMsg('已取消登入', 'warn'); return; } data.pin = pin; SS.busy = true; }
+    const r = await api('login', data);
+    if (r.needSetPin) throw new Error('請先在一般登入畫面設定密碼');
+    SS.staff = r; ME = r; beep('done'); stMsg(r.name + ' 已登入，請掃描病人標籤', 'ok'); say(r.name + ' 已登入');
+  } catch (e) { beep(false); stMsg('登入失敗：' + e.message, 'bad'); }
+  finally { SS.busy = false; stRender(); }
+}
+async function stSubmit() {
+  const items = Object.keys(SS.items).filter(k => SS.items[k] > 0).map(k => ({ code: k, qty: SS.items[k], method: '掃描' }));
+  if (!SS.mrn) { beep(false); stMsg('目前沒有病人', 'warn'); return false; }
+  if (!items.length) { SS.mrn = ''; SS.undo = []; stMsg('此病人未使用藥品，已清除', 'warn'); stRender(); return true; }
+  SS.busy = true; stMsg('送出中…');
+  const room = LS.get('stRoom', '');
+  try {
+    await api('addUse', { token: SS.staff.token, mrn: SS.mrn, items, note: room ? '掃描站：' + room : '掃描站' });
+    const n = items.reduce((a, b) => a + b.qty, 0);
+    SS.done++; beep('done'); stMsg('✔ 病歷號 ' + SS.mrn + ' 已登記 ' + n + ' 支', 'ok'); say('已登記');
+    SS.mrn = ''; SS.items = {}; SS.undo = []; return true;
+  } catch (e) {
+    beep(false); stMsg('送出失敗：' + e.message + '（資料仍保留，請再掃一次完成卡）', 'bad'); say('送出失敗');
+    if (/登入已逾時/.test(e.message)) { SS.staff = null; SS.on = true; show('vStation'); }
+    return false;
+  } finally { SS.busy = false; stRender(); }
+}
+
 /* ===== 啟動 ===== */
 function applyBoot() {
   $('title').textContent = (BOOT.settings.unitName || '') + ' 常備藥點班';
@@ -788,6 +1013,7 @@ async function boot() {
   try { BOOT = await api('boot'); applyBoot(); }
   catch (e) { $('loginErr').textContent = '無法連線到系統：' + e.message; }
   if (location.hash === '#admin') { show('vAdminLogin'); return; }
+  if (new URLSearchParams(location.search).get('mode') === 'station' && BOOT) { openStation(); return; }
   let saved = null; try { saved = JSON.parse(sessionStorage.getItem('me') || 'null'); } catch (e) {}
   if (saved && BOOT) {
     ME = saved;
@@ -811,6 +1037,21 @@ $('mrnInput').addEventListener('change', e => { if (e.target.value.trim()) setMr
 $('scanDrug').onclick = scanDrugLoop;
 $('useSubmit').onclick = submitUse;
 $('refillSubmit').onclick = submitRefill;
+$('toStation').onclick = () => openStation();
+$('stExit').onclick = closeStation;
+$('stCamBtn').onclick = () => { SS.cam = !SS.cam; LS.set('stCam', SS.cam ? '1' : '0'); SS.cam ? stCamStart() : stCamStop(); stRender(); };
+$('stFlip').onclick = () => { SS.facing = SS.facing === 'environment' ? 'user' : 'environment'; LS.set('stFacing', SS.facing); if (SS.cam) stCamStart(); };
+const ROOMS = ['檢查室 1', '檢查室 2', '檢查室 3', '檢查室 4', '檢查室 5', '檢查室 6', 'ERCP', 'EUS'];
+$('stRoomBtn').onclick = () => {
+  $('modalBody').innerHTML = `<h2>這台掃描站在哪一間？</h2><p class="muted">會記錄在每筆用藥的備註。也可以直接掃「檢查室卡」切換。</p>
+    <div class="grid" style="grid-template-columns:repeat(2,1fr)">${ROOMS.map(r => `<button class="${LS.get('stRoom', '') === r ? 'pri' : ''}" data-room="${r}" style="padding:16px;font-size:18px">${r}</button>`).join('')}</div>
+    <div class="row" style="margin-top:14px"><button id="mNo" style="flex:1">取消</button></div>`;
+  $('modal').classList.remove('hide');
+  $('modalBody').querySelectorAll('[data-room]').forEach(b => b.onclick = () => { LS.set('stRoom', b.dataset.room); $('modal').classList.add('hide'); stRender(); });
+  $('mNo').onclick = () => $('modal').classList.add('hide');
+};
+$('stVoice').checked = LS.get('stVoice', '1') === '1';
+$('stVoice').onchange = () => LS.set('stVoice', $('stVoice').checked ? '1' : '0');
 $('toAdmin').onclick = e => { e.preventDefault(); show('vAdminLogin'); };
 $('backStaff').onclick = e => { e.preventDefault(); show('vLogin'); };
 $('adminLoginBtn').onclick = adminLogin;
@@ -818,7 +1059,7 @@ $('adminPw').addEventListener('keydown', e => { if (e.key === 'Enter') adminLogi
 $('aLoad').onclick = async () => { try { await loadAdmin(); } catch (e) { toast(e.message, 4000); } };
 ['click', 'touchstart', 'keydown'].forEach(ev => document.addEventListener(ev, () => { lastActive = Date.now(); }, { passive: true }));
 setInterval(() => {
-  if (!(ME || ADMIN) || !BOOT) return;
+  if (!(ME || ADMIN) || !BOOT || SS.on) return;
   if (Date.now() - lastActive > (BOOT.settings.idleMinutes || 10) * 60000) { logout(); toast('閒置過久，已自動登出', 4000); }
 }, 15000);
 boot();
