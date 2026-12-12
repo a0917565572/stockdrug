@@ -233,11 +233,16 @@
       <div class="muted">目前病人</div>
       <div class="st-pt" id="stPt">— 請掃描病人標籤 —</div>
       <div class="st-items" id="stItems"></div>
+      <div class="row" style="margin-top:12px">
+        <button id="stBtnDone" class="pri" style="flex:2;padding:18px;font-size:20px">✔ 完成登記</button>
+        <button id="stBtnUndo" class="danger" style="flex:1;padding:18px;font-size:18px">↩ 取消上一支</button>
+        <button id="stBtnClear" style="flex:1;padding:18px;font-size:18px">✖ 清除本病人</button>
+      </div>
     </div>
     <div class="card st-hint">
       ① 上班先掃<b>員工條碼卡</b>　② 掃<b>病人標籤</b>　③ 每用一支藥，拿<b>安瓿條碼</b>過一下（2 支就過 2 次）<br>
-      ④ 掃 <span class="pill p-ok">完成登記</span> 卡送出；直接掃下一位病人標籤，也會自動送出上一位<br>
-      掃錯藥：掃 <span class="pill p-bad">取消上一支</span> 卡　·　整位病人重來：掃 <span class="pill p-warn">清除本病人</span> 卡
+      ④ <b>不用按送出</b>：最後一支掃完 30 秒會<b>自動存檔</b>；同一位病人之後追加用藥，直接再掃安瓿即可；換病人直接掃下一位標籤<br>
+      掃錯藥：按畫面「取消上一支」或掃紅卡（須在自動存檔前）；已存檔的請事後在首頁「今日紀錄」作廢
     </div>
     <div class="row">
       <label style="margin:0;display:flex;gap:6px;align-items:center;color:var(--ink)"><input type="checkbox" id="stVoice" style="width:auto" checked> 語音提示</label>
@@ -853,7 +858,7 @@ function printControlCards() {
 }
 
 /* ===== 檢查室掃描站（免手持） ===== */
-const SS = { on: false, staff: null, mrn: '', items: {}, undo: [], last: { code: '', at: 0 }, cam: true, stream: null, timer: null, zx: null, facing: 'environment', keybuf: '', keyAt: 0, done: 0, busy: false };
+const SS = { on: false, staff: null, mrn: '', items: {}, undo: [], last: { code: '', at: 0 }, cam: true, stream: null, timer: null, zx: null, facing: 'environment', keybuf: '', keyAt: 0, done: 0, busy: false, autoT: null, saved: 0 };
 const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
 let AC = null;
 function beep(ok) {
@@ -931,7 +936,7 @@ document.addEventListener('keydown', e => {
 });
 function classify(raw) {
   const v = String(raw).trim();
-  if (/^CMD:/i.test(v)) return { kind: 'cmd', v: v.slice(4).toUpperCase() };
+  if (/^CMD:/i.test(v)) return { kind: 'cmd', v: v.slice(4).split('#')[0].toUpperCase() };
   if (/^EMP:/i.test(v)) return { kind: 'emp', v: v.slice(4).trim().toUpperCase() };
   if (/^ROOM:/i.test(v)) return { kind: 'room', v: v.slice(5).trim().slice(0, 20) };
   const d = (SS.drugs || BOOT.drugs).find(x => (x.barcodes || []).includes(v));
@@ -958,8 +963,8 @@ async function stHandle(raw, src) {
   if (c.kind === 'cmd') {
     if (c.v === 'DONE') return stSubmit();
     if (c.v === 'UNDO') { const k = SS.undo.pop(); if (!k) { beep(false); stMsg('沒有可以取消的藥品', 'warn'); return; }
-      SS.items[k]--; beep(true); const d = SS.drugs.find(x => x.code === k); stMsg('已取消 ' + short(d.name) + ' 一支', 'warn'); say('取消一支'); stRender(); return; }
-    if (c.v === 'CLEAR') { SS.mrn = ''; SS.items = {}; SS.undo = []; beep(true); stMsg('已清除，請重新掃描病人標籤', 'warn'); say('已清除'); stRender(); return; }
+      SS.items[k]--; stArm(); beep(true); const d = SS.drugs.find(x => x.code === k); stMsg('已取消 ' + short(d.name) + ' 一支', 'warn'); say('取消一支'); stRender(); return; }
+    if (c.v === 'CLEAR') { clearTimeout(SS.autoT); SS.mrn = ''; SS.items = {}; SS.undo = []; beep(true); stMsg('已清除，請重新掃描病人標籤', 'warn'); say('已清除'); stRender(); return; }
   }
   if (c.kind === 'pt') {
     if (c.v === SS.mrn) { stMsg('病歷號 ' + c.v + '（同一位病人）'); return; }
@@ -969,7 +974,7 @@ async function stHandle(raw, src) {
   if (c.kind === 'drug') {
     if (!SS.mrn) { beep(false); stMsg('請先掃描病人標籤', 'bad'); say('請先掃病人'); return; }
     SS.items[c.d.code] = (SS.items[c.d.code] || 0) + 1; SS.undo.push(c.d.code);
-    beep(true); stMsg(short(c.d.name) + ' 第 ' + SS.items[c.d.code] + ' 支', 'ok'); say(short(c.d.name) + ' ' + SS.items[c.d.code]); stRender(); return;
+    beep(true); stMsg(short(c.d.name) + ' 第 ' + SS.items[c.d.code] + ' 支（30 秒後自動存檔）', 'ok'); say(short(c.d.name) + ' ' + SS.items[c.d.code]); stRender(); stArm(); return;
   }
   beep(false); stMsg('無法辨識的條碼：' + c.v + '（未綁定的藥品請通知護理長）', 'bad'); say('無法辨識');
 }
@@ -985,17 +990,22 @@ async function stLogin(empId) {
   } catch (e) { beep(false); stMsg('登入失敗：' + e.message, 'bad'); }
   finally { SS.busy = false; stRender(); }
 }
-async function stSubmit() {
+function stArm() { clearTimeout(SS.autoT); SS.autoT = setTimeout(() => { if (SS.on && SS.mrn && Object.keys(SS.items).some(k => SS.items[k] > 0)) stSubmit(true); }, 30000); }
+async function stSubmit(keep) {
+  clearTimeout(SS.autoT);
   const items = Object.keys(SS.items).filter(k => SS.items[k] > 0).map(k => ({ code: k, qty: SS.items[k], method: '掃描' }));
   if (!SS.mrn) { beep(false); stMsg('目前沒有病人', 'warn'); return false; }
-  if (!items.length) { SS.mrn = ''; SS.undo = []; stMsg('此病人未使用藥品，已清除', 'warn'); stRender(); return true; }
+  if (!items.length) { if (keep) return true; SS.mrn = ''; SS.undo = []; stMsg(SS.lastMrn === SS.mrn ? '已完成此病人' : '此病人未使用藥品，已清除', SS.lastMrn === SS.mrn ? 'ok' : 'warn'); stRender(); return true; }
   SS.busy = true; stMsg('送出中…');
   const room = LS.get('stRoom', '');
   try {
     await api('addUse', { token: SS.staff.token, mrn: SS.mrn, items, note: room ? '掃描站：' + room : '掃描站' });
     const n = items.reduce((a, b) => a + b.qty, 0);
-    SS.done++; beep('done'); stMsg('✔ 病歷號 ' + SS.mrn + ' 已登記 ' + n + ' 支', 'ok'); say('已登記');
-    SS.mrn = ''; SS.items = {}; SS.undo = []; return true;
+    if (SS.lastMrn !== SS.mrn) SS.done++; SS.lastMrn = SS.mrn;
+    SS.saved += n; beep('done');
+    if (keep) { stMsg('✔ 已自動存檔 ' + n + ' 支｜仍為病歷號 ' + SS.mrn + '，追加用藥可直接掃', 'ok'); say('已存檔'); SS.items = {}; SS.undo = []; }
+    else { stMsg('✔ 病歷號 ' + SS.mrn + ' 已登記 ' + n + ' 支', 'ok'); say('已登記'); SS.mrn = ''; SS.items = {}; SS.undo = []; }
+    return true;
   } catch (e) {
     beep(false); stMsg('送出失敗：' + e.message + '（資料仍保留，請再掃一次完成卡）', 'bad'); say('送出失敗');
     if (/登入已逾時/.test(e.message)) { SS.staff = null; SS.on = true; show('vStation'); }
@@ -1039,6 +1049,9 @@ $('useSubmit').onclick = submitUse;
 $('refillSubmit').onclick = submitRefill;
 $('toStation').onclick = () => openStation();
 $('stExit').onclick = closeStation;
+$('stBtnDone').onclick = () => stHandle('CMD:DONE#' + Date.now(), 'btn');
+$('stBtnUndo').onclick = () => stHandle('CMD:UNDO#' + Date.now(), 'btn');
+$('stBtnClear').onclick = () => stHandle('CMD:CLEAR#' + Date.now(), 'btn');
 $('stCamBtn').onclick = () => { SS.cam = !SS.cam; LS.set('stCam', SS.cam ? '1' : '0'); SS.cam ? stCamStart() : stCamStop(); stRender(); };
 $('stFlip').onclick = () => { SS.facing = SS.facing === 'environment' ? 'user' : 'environment'; LS.set('stFacing', SS.facing); if (SS.cam) stCamStart(); };
 const ROOMS = ['檢查室 1', '檢查室 2', '檢查室 3', '檢查室 4', '檢查室 5', '檢查室 6', 'ERCP', 'EUS'];
