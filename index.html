@@ -344,7 +344,25 @@ function promptBox(html, ph) {
   });
 }
 
-/* ===== 掃描器（相機 BarcodeDetector → ZXing 備援；也接受掃描槍／手動輸入） ===== */
+/* ===== 掃描器（相機；原生 BarcodeDetector，iPhone 等不支援者自動載入 ZXing-C++ 引擎；也接受掃描槍／手動輸入） ===== */
+const BC_FORMATS = ['qr_code','code_128','ean_13','ean_8','code_39','code_93','data_matrix','itf','upc_a','upc_e','codabar'];
+async function getDetector() {
+  if (!('BarcodeDetector' in window)) await loadScript('https://cdn.jsdelivr.net/npm/barcode-detector@3.2.6/dist/iife/polyfill.js');
+  let fmts = BC_FORMATS;
+  try { const ok = await BarcodeDetector.getSupportedFormats(); fmts = BC_FORMATS.filter(f => ok.includes(f)); } catch (e) {}
+  return new BarcodeDetector({ formats: fmts });
+}
+const CAM_OPTS = { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 }, advanced: [{ focusMode: 'continuous' }] };
+/* 只取畫面中間框框的區域並放大辨識：小條碼辨識率較高 */
+function cropFrame(video, cv) {
+  const w = video.videoWidth, h = video.videoHeight; if (!w) return null;
+  const sx = w * 0.08, sy = h * 0.25, sw = w * 0.84, sh = h * 0.5;
+  const scale = Math.min(2, 1600 / sw);
+  cv.width = sw * scale; cv.height = sh * scale;
+  const g = cv.getContext('2d', { willReadFrequently: true }); g.imageSmoothingEnabled = true;
+  g.drawImage(video, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
+  return cv;
+}
 const Scanner = {
   stream: null, timer: null, zx: null,
   async open(title) {
@@ -360,21 +378,22 @@ const Scanner = {
   },
   async start(done) {
     const video = $('scanVideo');
-    this.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    this.stream = await navigator.mediaDevices.getUserMedia({ video: CAM_OPTS, audio: false });
     video.srcObject = this.stream; await video.play();
-    if ('BarcodeDetector' in window) {
-      const det = new BarcodeDetector({ formats: ['qr_code','code_128','ean_13','ean_8','code_39','data_matrix','itf','upc_a','upc_e','codabar'] });
-      const tick = async () => {
-        if (!this.stream) return;
-        try { const r = await det.detect(video); if (r && r.length) { buzz(); return done(r[0].rawValue); } } catch (e) {}
-        this.timer = setTimeout(tick, 150);
-      };
-      tick();
-    } else {
-      await loadScript('https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js');
-      this.zx = new ZXing.BrowserMultiFormatReader();
-      this.zx.decodeFromStream(this.stream, video, (res) => { if (res && this.stream) { buzz(); done(res.getText()); } });
-    }
+    $('scanMsg').textContent = '載入辨識引擎…';
+    const det = await getDetector();
+    $('scanMsg').textContent = '將條碼對準框內（距離約 10～15 公分）';
+    const cv = document.createElement('canvas'); let n = 0;
+    const tick = async () => {
+      if (!this.stream) return;
+      try {
+        const src = (n++ % 2) ? cropFrame(video, cv) : video;
+        const r = src ? await det.detect(src) : [];
+        if (r && r.length) { buzz(); return done(r[0].rawValue); }
+      } catch (e) {}
+      this.timer = setTimeout(tick, 80);
+    };
+    tick();
   },
   close() {
     clearTimeout(this.timer);
@@ -908,17 +927,11 @@ async function closeStation() {
 async function stCamStart() {
   stCamStop();
   try {
-    SS.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: SS.facing, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    SS.stream = await navigator.mediaDevices.getUserMedia({ video: { ...CAM_OPTS, facingMode: SS.facing }, audio: false });
     const v = $('stVideo'); v.srcObject = SS.stream; await v.play();
-    if ('BarcodeDetector' in window) {
-      const det = new BarcodeDetector({ formats: ['qr_code','code_128','ean_13','ean_8','code_39','data_matrix','itf','upc_a','upc_e','codabar'] });
-      const tick = async () => { if (!SS.stream) return; try { const r = await det.detect(v); if (r && r.length) stHandle(r[0].rawValue, 'cam'); } catch (e) {} SS.timer = setTimeout(tick, 120); };
-      tick();
-    } else {
-      await loadScript('https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js');
-      SS.zx = new ZXing.BrowserMultiFormatReader();
-      SS.zx.decodeFromStream(SS.stream, v, res => { if (res && SS.stream) stHandle(res.getText(), 'cam'); });
-    }
+    const det = await getDetector(); const cv = document.createElement('canvas'); let n = 0;
+    const tick = async () => { if (!SS.stream) return; try { const src = (n++ % 2) ? cropFrame(v, cv) : v; const r = src ? await det.detect(src) : []; if (r && r.length) stHandle(r[0].rawValue, 'cam'); } catch (e) {} SS.timer = setTimeout(tick, 80); };
+    tick();
   } catch (e) { stMsg('相機無法開啟，可改用掃描器（' + e.message + '）', 'warn'); }
 }
 function stCamStop() {
