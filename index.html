@@ -1,1094 +1,1051 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>常備藥點班</title>
-<link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#1f6f78">
-<meta name="mobile-web-app-capable" content="yes">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-192.png">
-<style>
-  :root { --bg:#f3f6f7; --card:#fff; --ink:#1d2b30; --mute:#64767c; --line:#dbe3e6; --pri:#1f6f78; --pri2:#e3f1f2;
-          --ok:#2e7d4f; --okbg:#e1f3e6; --warn:#9a6b00; --warnbg:#fdf1d6; --bad:#b23a3a; --badbg:#fce4e4; }
-  * { box-sizing:border-box; }
-  body { margin:0; font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif; background:var(--bg); color:var(--ink); font-size:16px; }
-  header { background:var(--pri); color:#fff; padding:12px 16px; display:flex; align-items:center; gap:10px; position:sticky; top:0; z-index:5; }
-  header h1 { font-size:18px; margin:0; flex:1; }
-  header button { background:rgba(255,255,255,.18); color:#fff; border:0; padding:8px 12px; border-radius:8px; font-size:14px; }
-  main { max-width:900px; margin:0 auto; padding:14px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:12px; }
-  .card h2 { font-size:17px; margin:0 0 10px; }
-  .muted { color:var(--mute); font-size:14px; }
-  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:10px; }
-  .big { display:flex; flex-direction:column; align-items:flex-start; gap:4px; padding:16px; border-radius:12px; border:1px solid var(--line);
-         background:#fff; font-size:18px; font-weight:700; color:var(--ink); text-align:left; cursor:pointer; min-height:92px; }
-  .big small { font-weight:400; font-size:13px; color:var(--mute); }
-  .big.done { border-color:#9fd3b0; background:var(--okbg); }
-  .big.todo { border-color:#f0d28c; background:var(--warnbg); }
-  button, .btn { font:inherit; border-radius:10px; border:1px solid var(--line); background:#fff; padding:10px 14px; cursor:pointer; }
-  .pri { background:var(--pri); color:#fff; border-color:var(--pri); font-weight:700; }
-  .danger { color:var(--bad); border-color:#efc2c2; }
-  .wide { width:100%; padding:14px; font-size:17px; }
-  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
-  label { display:block; font-size:14px; color:var(--mute); margin:10px 0 4px; }
-  input, select, textarea { font:inherit; width:100%; padding:11px 12px; border:1px solid var(--line); border-radius:10px; background:#fff; }
-  input:focus, select:focus, textarea:focus { outline:2px solid #9cc9cd; border-color:var(--pri); }
-  .pill { display:inline-block; padding:2px 9px; border-radius:999px; font-size:13px; font-weight:700; }
-  .p-ok { background:var(--okbg); color:var(--ok); } .p-warn { background:var(--warnbg); color:var(--warn); }
-  .p-bad { background:var(--badbg); color:var(--bad); } .p-pri { background:var(--pri2); color:var(--pri); }
-  .drug { border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:10px; background:#fff; }
-  .drug .nm { font-weight:700; font-size:17px; }
-  .drug.mis { border-color:#e7a3a3; background:#fff8f8; }
-  .stepper { display:flex; align-items:center; gap:6px; }
-  .stepper button { width:48px; height:48px; font-size:24px; padding:0; }
-  .stepper input { width:80px; text-align:center; font-size:22px; font-weight:700; padding:8px; }
-  .list { width:100%; border-collapse:collapse; font-size:14px; }
-  .list th, .list td { border-bottom:1px solid var(--line); padding:8px 6px; text-align:left; vertical-align:top; }
-  .nw td, .nw th { white-space:nowrap; }
-  body.wide main { max-width:1280px; }
-  .list th { color:var(--mute); font-weight:600; background:#f7fafa; }
-  .void td { color:#a0a8ab; text-decoration:line-through; }
-  .chk { display:flex; gap:10px; align-items:center; padding:10px; border:1px solid var(--line); border-radius:10px; margin-bottom:8px; background:#fff; }
-  .chk input { width:26px; height:26px; flex:none; }
-  .hide { display:none !important; }
-  .err { color:var(--bad); font-size:14px; margin-top:8px; white-space:pre-line; }
-  #toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#1d2b30; color:#fff; padding:12px 18px; border-radius:10px;
-           font-size:15px; z-index:50; max-width:90vw; opacity:0; transition:opacity .2s; pointer-events:none; }
-  #toast.show { opacity:1; }
-  #scanner { position:fixed; inset:0; background:rgba(0,0,0,.92); z-index:40; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:16px; color:#fff; }
-  #scanner video { width:min(92vw,520px); max-height:56vh; border-radius:12px; background:#000; object-fit:cover; }
-  #scanner .frame { position:relative; }
-  #scanner .frame::after { content:""; position:absolute; left:12%; right:12%; top:30%; bottom:30%; border:3px solid #6fe3c1; border-radius:10px; }
-  #scanner .box { width:min(92vw,520px); margin-top:12px; }
-  #scanner input { background:#fff; }
-  .tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; }
-  .tabs button.on { background:var(--pri); color:#fff; border-color:var(--pri); }
-  .chips span { display:inline-flex; align-items:center; gap:6px; background:var(--pri2); color:var(--pri); padding:4px 8px; border-radius:8px; margin:3px; font-size:13px; }
-  .chips button { padding:0 6px; border:0; background:transparent; color:var(--bad); font-size:16px; }
-  .scroll { overflow-x:auto; }
-  footer { text-align:center; color:var(--mute); font-size:12px; padding:20px 10px 30px; }
-  #modal { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:45; display:flex; align-items:center; justify-content:center; padding:16px; }
-  #modal .card { width:min(520px,100%); max-height:86vh; overflow:auto; }
-  /* 掃描站 */
-  #vStation { max-width:1100px; margin:0 auto; }
-  .st-top { display:flex; gap:12px; align-items:stretch; flex-wrap:wrap; }
-  .st-who { flex:1; min-width:220px; }
-  .st-cam { width:300px; max-width:100%; position:relative; }
-  .st-cam video { width:100%; border-radius:12px; background:#000; aspect-ratio:4/3; object-fit:cover; }
-  .st-pt { font-size:34px; font-weight:800; letter-spacing:1px; }
-  .st-items .it { display:flex; justify-content:space-between; align-items:center; font-size:28px; font-weight:700; padding:12px 6px; border-bottom:1px solid var(--line); }
-  .st-items .it b { font-size:40px; color:var(--pri); }
-  #stMsg { font-size:24px; font-weight:800; padding:16px; border-radius:12px; text-align:center; margin-bottom:12px; background:var(--pri2); color:var(--pri); transition:background .2s; }
-  #stMsg.ok { background:var(--okbg); color:var(--ok); } #stMsg.bad { background:var(--badbg); color:var(--bad); } #stMsg.warn { background:var(--warnbg); color:var(--warn); }
-  .st-hint { font-size:15px; color:var(--mute); line-height:1.8; }
-  /* 列印 */
-  #printArea { display:none; }
-  @media print {
-    @page { size:A4 landscape; margin:10mm; }
-    body { background:#fff; }
-    body > *:not(#printArea) { display:none !important; }
-    #printArea { display:block; font-size:11px; color:#000; }
-    #printArea h1 { font-size:16px; text-align:center; margin:0 0 4px; }
-    #printArea h2 { font-size:13px; margin:10px 0 4px; }
-    #printArea .sub { text-align:center; margin-bottom:8px; }
-    #printArea table { width:100%; border-collapse:collapse; page-break-inside:auto; }
-    #printArea th, #printArea td { border:1px solid #555; padding:3px 4px; text-align:center; white-space:nowrap; }
-    #printArea td.l { white-space:normal; }
-    #printArea th { background:#e8eef0 !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
-    #printArea tr { page-break-inside:avoid; }
-    #printArea td.l { text-align:left; }
-    #printArea .red { color:#b00; font-weight:700; }
-    #printArea .pb { page-break-before:always; }
-    #printArea .sign { margin-top:14px; display:flex; justify-content:space-between; }
-    #printArea .cards { display:flex; flex-wrap:wrap; gap:6mm; }
-    #printArea .qc { width:58mm; border:1px dashed #888; padding:4mm; text-align:center; page-break-inside:avoid; }
-    #printArea .qc svg { width:44mm; height:44mm; }
-    #printArea .qc .t { font-size:15px; font-weight:800; margin-top:2mm; }
-    #printArea .qc .s { font-size:10px; color:#444; }
-    #printArea .qc.done { border:3px solid #2e7d4f; } #printArea .qc.undo { border:3px solid #b23a3a; } #printArea .qc.clear { border:3px solid #9a6b00; }
-  }
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>零星加班登記</title>
+  <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <style>
+    :root {
+      --bg: #f3f6f8; --card: #fff; --ink: #1f2933; --muted: #637381; --line: #dfe5ea;
+      --pri: #0f766e; --pri-soft: #e6f4f2; --danger: #c0392b; --warn-bg: #fff4e5; --warn: #9a5b00;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+      background: var(--bg); color: var(--ink); font-size: 16px; line-height: 1.5; }
+    .hidden { display: none !important; }
+    .wrap { max-width: 720px; margin: 0 auto; padding: 12px 12px 80px; }
+    .wrap.wide { max-width: 1200px; }
+    header.bar { background: var(--pri); color: #fff; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 8px; position: sticky; top: 0; z-index: 5; }
+    header.bar h1 { font-size: 18px; margin: 0; font-weight: 600; }
+    .chip { background: rgba(255,255,255,.2); border-radius: 99px; padding: 2px 10px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
+    .card { background: var(--card); border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+    .card h2 { font-size: 16px; margin: 0 0 10px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .row > * { flex: 1 1 140px; }
+    label.f { display: block; font-size: 14px; color: var(--muted); margin: 10px 0 4px; }
+    label.f b { color: var(--danger); font-weight: normal; }
+    input, select, textarea { width: 100%; font: inherit; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: inherit; }
+    input:focus, select:focus, textarea:focus { outline: 2px solid var(--pri); outline-offset: -1px; border-color: transparent; }
+    textarea { min-height: 64px; resize: vertical; }
+    button { font: inherit; border: 0; border-radius: 8px; padding: 9px 14px; cursor: pointer; background: #e9eef2; color: var(--ink); }
+    button.pri { background: var(--pri); color: #fff; }
+    button.big { width: 100%; padding: 13px; font-size: 17px; }
+    button.ghost { background: transparent; color: var(--pri); padding: 6px 8px; }
+    button.danger { color: var(--danger); }
+    button:disabled { opacity: .5; cursor: default; }
+    .hint { font-size: 13px; color: var(--muted); margin-top: 4px; }
+    .err { color: var(--danger); }
+    .ok { color: var(--pri); }
+    .pill { display: inline-block; padding: 2px 10px; border-radius: 99px; background: var(--pri-soft); color: var(--pri); font-size: 14px; font-weight: 600; }
+    .warnbox { background: var(--warn-bg); color: var(--warn); border-radius: 8px; padding: 8px 10px; font-size: 13px; margin-top: 6px; }
+    .profile-line { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .profile-line .who { font-size: 15px; }
+    .period-h { display: flex; justify-content: space-between; align-items: baseline; margin: 18px 4px 8px; }
+    .period-h h3 { margin: 0; font-size: 15px; }
+    .period-h span { font-size: 13px; color: var(--muted); }
+    .rec { background: #fff; border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; border-left: 4px solid var(--pri); }
+    .rec .top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+    .rec .d { font-weight: 600; }
+    .rec .m { color: var(--pri); font-weight: 600; white-space: nowrap; }
+    .rec .s { font-size: 14px; color: var(--muted); margin-top: 2px; white-space: pre-line; word-break: break-all; }
+    .rec .acts { text-align: right; margin-top: 2px; }
+    .adj-row { border: 1px solid var(--line); border-radius: 10px; padding: 8px; margin-bottom: 8px; }
+    .adj-row .t { display: grid; grid-template-columns: 1fr auto 1fr; gap: 6px; align-items: center; }
+    .adj-row .t > * { min-width: 0; }
+    .adj-row .o { display: flex; gap: 6px; margin-top: 6px; }
+    .adj-row .o select { flex: 1; }
+    .kind-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .kind { background: #fff; border: 2px solid var(--line); border-radius: 10px; padding: 10px 6px; font-weight: 600; line-height: 1.3; }
+    .kind small { display: block; font-weight: normal; font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .kind.on { border-color: var(--pri); background: var(--pri-soft); color: var(--pri); }
+    .kind-row.need .kind { border-color: var(--danger); }
+    input.t24 { font-variant-numeric: tabular-nums; letter-spacing: .5px; }
+    input.t24.bad { border-color: var(--danger); background: #fff5f5; }
+    .adj-row .o button { flex: 0 0 auto; }
+    .empty { text-align: center; color: var(--muted); padding: 24px 0; }
+    .foot { text-align: center; margin-top: 30px; }
+    /* modal */
+    .modal { position: fixed; inset: 0; background: rgba(15,23,42,.45); z-index: 20; display: flex; align-items: flex-end; justify-content: center; }
+    .modal .sheet { background: var(--bg); width: 100%; max-width: 640px; max-height: 94vh; overflow: auto; border-radius: 16px 16px 0 0; padding: 0 0 16px; }
+    @media (min-width: 700px) { .modal { align-items: center; } .modal .sheet { border-radius: 16px; } }
+    .sheet-h { position: sticky; top: 0; background: var(--bg); padding: 14px 16px 8px; display: flex; justify-content: space-between; align-items: center; z-index: 2; }
+    .sheet-h h2 { margin: 0; font-size: 17px; }
+    .sheet .card { margin: 0 12px 12px; }
+    .card:has(> #rfErr:empty) { display: none; }
+    .sheet-f { display: flex; gap: 10px; padding: 0 12px; }
+    .sheet-f button { flex: 1; padding: 12px; }
+    /* overlay & toast */
+    #loading { position: fixed; inset: 0; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 50; color: var(--muted); }
+    .spin { width: 34px; height: 34px; border: 3px solid var(--line); border-top-color: var(--pri); border-radius: 50%; animation: sp 0.8s linear infinite; margin-bottom: 12px; }
+    @keyframes sp { to { transform: rotate(360deg); } }
+    #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #1f2933; color: #fff; padding: 10px 18px; border-radius: 99px; font-size: 14px; z-index: 60; opacity: 0; transition: opacity .2s; pointer-events: none; }
+    #toast.show { opacity: .95; }
+    /* admin */
+    .stats { display: flex; gap: 10px; flex-wrap: wrap; }
+    .stat { flex: 1 1 100px; background: var(--pri-soft); border-radius: 10px; padding: 8px 12px; }
+    .stat b { display: block; font-size: 20px; color: var(--pri); }
+    .stat span { font-size: 13px; color: var(--muted); }
+    .tbl-wrap { overflow-x: auto; }
+    table.list { border-collapse: collapse; width: 100%; font-size: 14px; }
+    table.list th, table.list td { border-bottom: 1px solid var(--line); padding: 6px 6px; text-align: left; vertical-align: top; }
+    table.list th { background: #f7f9fa; white-space: nowrap; position: sticky; top: 0; }
+    table.list td { white-space: nowrap; }
+    table.list td.wr { white-space: normal; min-width: 240px; }
+    table.list td.n { text-align: right; }
+    table.list td.pre { white-space: pre-line; }
+    table.list tr.unit-h td { background: var(--pri-soft); font-weight: 600; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .toolbar input[type=date] { width: auto; flex: 0 1 160px; }
+    .toolbar select { width: auto; flex: 0 1 140px; }
+
+    /* ======== 列印版面 ======== */
+    #printArea { display: none; }
+    @media print {
+      @page { size: A4 landscape; margin: 10mm 8mm; }
+      body { background: #fff; font-size: 11pt; }
+      body > *:not(#printArea) { display: none !important; }
+      #printArea { display: block; }
+    }
+    .pr-page { font-family: "DFKai-SB", "BiauKai", "標楷體", "Noto Serif TC", serif; color: #000; }
+    .pr-page + .pr-page { page-break-before: always; break-before: page; }
+    .pr-title { text-align: center; font-size: 18pt; font-weight: bold; margin: 0 0 2mm; }
+    .pr-sub { display: flex; justify-content: space-between; font-size: 10.5pt; margin-bottom: 2mm; }
+    table.pr { border-collapse: collapse; width: 100%; font-size: 10.5pt; }
+    table.pr th, table.pr td { border: 1px solid #000; padding: 1.2mm 1.5mm; vertical-align: middle; }
+    table.pr th { background: #eee; font-weight: bold; text-align: center; white-space: pre-line; line-height: 1.25; }
+    table.pr thead { display: table-header-group; }
+    table.pr tr { page-break-inside: avoid; break-inside: avoid; }
+    table.pr td.c { text-align: center; white-space: nowrap; }
+    table.pr td.pre { white-space: pre-line; }
+    table.pr td.wrap { word-break: break-all; }
+    table.pr tr.tot td { font-weight: bold; background: #f4f4f4; }
+    .pr-sign { display: flex; margin-top: 6mm; font-size: 12pt; page-break-inside: avoid; break-inside: avoid; }
+    .pr-sign div { flex: 1; padding-right: 8mm; }
+    .pr-sign span { display: inline-block; border-bottom: 1px solid #000; width: 60%; margin-left: 2mm; height: 1.2em; vertical-align: bottom; }
+    .pr-note { font-size: 9pt; margin-top: 2mm; }
+  </style>
 </head>
 <body>
-<header>
-  <h1 id="title">常備藥點班</h1>
-  <span id="who" class="muted" style="color:#d9eef0"></span>
-  <button id="homeBtn" class="hide">首頁</button>
-  <button id="logoutBtn" class="hide">登出</button>
-</header>
+  <div id="loading"><div class="spin"></div><div id="loadingText">載入中...</div></div>
 
-<main>
-  <!-- 登入 -->
-  <section id="vLogin">
-    <div class="card">
-      <h2>點班人員登入</h2>
-      <label>員工編號</label>
-      <input id="empId" inputmode="text" autocomplete="off" autocapitalize="characters" placeholder="例如 T12345">
-      <div id="pinWrap">
-        <label>4 位數密碼</label>
-        <input id="pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="●●●●">
+  <!-- ===================== 一般人員 ===================== -->
+  <div id="staffView" class="hidden">
+    <header class="bar"><h1>零星加班登記</h1><span class="chip" id="meChip"></span></header>
+    <div class="wrap">
+      <div class="card">
+        <div class="profile-line">
+          <div class="who" id="profileText"></div>
+          <button class="ghost" id="editProfileBtn">修改</button>
+        </div>
       </div>
-      <div id="setPinWrap" class="hide">
-        <p class="muted">第一次使用，請設定自己的 4 位數點班密碼（請勿與他人共用）。</p>
-        <label>設定密碼</label><input id="newPin" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
-        <label>再輸入一次</label><input id="newPin2" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
-      </div>
-      <div style="height:12px"></div>
-      <button id="loginBtn" class="pri wide">登入</button>
-      <div id="loginErr" class="err"></div>
-    </div>
-    <button id="toStation" class="wide" style="margin-bottom:10px">🖐 開啟檢查室掃描站（免手持）</button>
-    <p class="muted" style="text-align:center">護理長請由 <a href="#" id="toAdmin">管理後台</a> 登入</p>
-  </section>
-
-  <!-- 首頁 -->
-  <section id="vHome" class="hide">
-    <div class="grid" id="homeBtns"></div>
-    <div class="card" style="margin-top:12px">
-      <h2>常備藥狀態</h2>
-      <div id="drugStatus"></div>
-    </div>
-    <div class="card">
-      <h2>今日紀錄</h2>
-      <div id="todayList"></div>
-    </div>
-  </section>
-
-  <!-- 點班／核算 -->
-  <section id="vCount" class="hide">
-    <div class="card">
-      <h2 id="countTitle">上班點班</h2>
-      <p class="muted" id="countHint"></p>
-      <div id="orderBox" class="hide">
-        <h2 style="margin-top:6px">① 確認今日用藥皆已開立醫囑</h2>
-        <div id="orderList"></div>
-        <button id="checkAll" class="hide">全部勾選</button>
-        <h2 style="margin-top:16px">② 清點現存支數</h2>
-      </div>
-      <div id="countDrugs"></div>
-      <button id="countSubmit" class="pri wide">送出</button>
-      <div id="countErr" class="err"></div>
-    </div>
-  </section>
-
-  <!-- 使用登記 -->
-  <section id="vUse" class="hide">
-    <div class="card">
-      <h2>① 病人</h2>
-      <div id="mrnShow" class="hide" style="font-size:22px;font-weight:700;margin-bottom:8px"></div>
-      <div class="row">
-        <button id="scanPt" class="pri" style="flex:1;padding:14px">📷 掃描病人 QR code</button>
-      </div>
-      <label>或手動輸入病歷號</label>
-      <input id="mrnInput" inputmode="numeric" autocomplete="off" placeholder="病歷號">
-    </div>
-    <div class="card">
-      <h2>② 使用藥品</h2>
-      <p class="muted">每用一支就掃一次瓶身條碼（用 2 支就掃 2 次）。</p>
-      <button id="scanDrug" class="pri wide">📷 掃描藥瓶條碼</button>
-      <div id="useItems" style="margin-top:12px"></div>
-      <details style="margin-top:8px"><summary class="muted">條碼掃不到？手動選擇藥品</summary>
-        <div id="manualDrugs" class="row" style="margin-top:8px"></div>
-      </details>
-      <label>備註（選填）</label><input id="useNote" maxlength="200">
-      <div style="height:12px"></div>
-      <button id="useSubmit" class="pri wide">確認登記</button>
-      <div id="useErr" class="err"></div>
-    </div>
-  </section>
-
-  <!-- 補藥 -->
-  <section id="vRefill" class="hide">
-    <div class="card">
-      <h2>補藥登記</h2>
-      <p class="muted">藥局補回或請領回來的支數。已預填「常備數 − 目前應有數」，請依實際補入數量調整。</p>
-      <div id="refillDrugs"></div>
-      <label>備註（選填）</label><input id="refillNote" maxlength="200" placeholder="例如：藥局補回">
-      <div style="height:12px"></div>
-      <button id="refillSubmit" class="pri wide">確認補入</button>
-      <div id="refillErr" class="err"></div>
-    </div>
-  </section>
-
-  <!-- 掃描站 -->
-  <section id="vStation" class="hide">
-    <div id="stMsg">請掃描您的員工條碼卡</div>
-    <div class="st-top">
-      <div class="card st-who" style="margin:0">
-        <div class="muted">掃描站</div>
-        <div style="font-size:22px;font-weight:800" id="stRoom">—</div>
-        <div class="muted" style="margin-top:8px">登錄人員</div>
-        <div style="font-size:22px;font-weight:800" id="stStaff">尚未登入</div>
-        <div class="muted" style="margin-top:8px">今日本站已登記</div>
-        <div style="font-size:22px;font-weight:800" id="stCount">0 位病人</div>
-      </div>
-      <div class="st-cam card" style="margin:0;padding:8px">
-        <video id="stVideo" playsinline muted></video>
-        <div class="row" style="margin-top:6px"><button id="stCamBtn" style="flex:1;padding:6px">📷 相機：開</button><button id="stFlip" style="padding:6px">↺ 鏡頭</button></div>
-      </div>
-    </div>
-    <div class="card" style="margin-top:12px">
-      <div class="muted">目前病人</div>
-      <div class="st-pt" id="stPt">— 請掃描病人標籤 —</div>
-      <div class="st-items" id="stItems"></div>
-      <div class="row" style="margin-top:12px">
-        <button id="stBtnDone" class="pri" style="flex:2;padding:18px;font-size:20px">✔ 完成登記</button>
-        <button id="stBtnUndo" class="danger" style="flex:1;padding:18px;font-size:18px">↩ 取消上一支</button>
-        <button id="stBtnClear" style="flex:1;padding:18px;font-size:18px">✖ 清除本病人</button>
-      </div>
-    </div>
-    <div class="card st-hint">
-      ① 上班先掃<b>員工條碼卡</b>　② 掃<b>病人標籤</b>　③ 每用一支藥，拿<b>安瓿條碼</b>過一下（2 支就過 2 次）<br>
-      ④ <b>不用按送出</b>：最後一支掃完 30 秒會<b>自動存檔</b>；同一位病人之後追加用藥，直接再掃安瓿即可；換病人直接掃下一位標籤<br>
-      掃錯藥：按畫面「取消上一支」或掃紅卡（須在自動存檔前）；已存檔的請事後在首頁「今日紀錄」作廢
-    </div>
-    <div class="row">
-      <label style="margin:0;display:flex;gap:6px;align-items:center;color:var(--ink)"><input type="checkbox" id="stVoice" style="width:auto" checked> 語音提示</label>
-      <button id="stRoomBtn">設定檢查室名稱</button>
-      <span style="flex:1"></span>
-      <button id="stExit" class="danger">結束掃描站</button>
-    </div>
-  </section>
-
-  <!-- 後台登入 -->
-  <section id="vAdminLogin" class="hide">
-    <div class="card">
-      <h2>管理後台</h2>
-      <label>後台密碼</label><input id="adminPw" type="password">
-      <div style="height:12px"></div>
-      <button id="adminLoginBtn" class="pri wide">登入</button>
-      <div id="adminErr" class="err"></div>
-    </div>
-    <p class="muted" style="text-align:center"><a href="#" id="backStaff">← 回點班登入</a></p>
-  </section>
-
-  <!-- 後台 -->
-  <section id="vAdmin" class="hide">
-    <div class="card">
-      <div class="row">
-        <div style="flex:1;min-width:140px"><label style="margin-top:0">起日</label><input type="date" id="aFrom"></div>
-        <div style="flex:1;min-width:140px"><label style="margin-top:0">迄日</label><input type="date" id="aTo"></div>
-        <div style="align-self:flex-end"><button id="aLoad" class="pri">查詢</button></div>
-      </div>
-    </div>
-    <div class="tabs" id="aTabs"></div>
-    <div id="aBody"></div>
-  </section>
-</main>
-
-<footer>內視鏡室 常備藥點班系統 · 特門診製作 2026/12</footer>
-
-<div id="scanner" class="hide">
-  <div id="scanTitle" style="font-size:18px;font-weight:700;margin-bottom:10px">掃描</div>
-  <div class="frame"><video id="scanVideo" playsinline muted></video></div>
-  <div id="scanMsg" class="muted" style="color:#cfd8da;margin-top:8px">將條碼對準框內</div>
-  <div class="box">
-    <input id="scanManual" placeholder="或輸入／用掃描槍刷條碼後按 Enter" autocomplete="off">
-    <div class="row" style="margin-top:10px">
-      <button id="scanOk" class="pri" style="flex:1">確定</button>
-      <button id="scanCancel" style="flex:1">取消</button>
+      <button class="pri big" id="newRecBtn">＋ 新增加班紀錄</button>
+      <div class="hint" style="margin:8px 4px 0">本表只登記<b>未滿 30 分鐘</b>的零星加班。時間請用 24 小時制，例如 1730。填錯可以自己修改或刪除。</div>
+      <div class="warnbox" style="margin-top:8px">⚠️ 此表格上所記錄的積、補時數，<b>仍需上電腦 key OF00</b>。此登記表僅提供核對，<b>不代表協助申請</b>。</div>
+      <div class="card" id="deadlineCard" style="margin-top:12px"></div>
+      <div class="period-h" style="margin-top:22px"><h3>📋 我的加班紀錄</h3><span>點「修改」可更正或刪除</span></div>
+      <div id="myList"></div>
+      <div class="foot"><button class="ghost" id="toAdminBtn">管理者登入</button></div>
     </div>
   </div>
-</div>
-<div id="modal" class="hide"><div class="card" id="modalBody"></div></div>
-<div id="toast"></div>
-<div id="printArea"></div>
 
-<script>
-/* ===== 設定：部署後把網址貼在這裡 ===== */
-const API_URL = 'https://script.google.com/macros/s/AKfycbwdqaeFNQaPd7hFilcuBsoV2YLV6alNSgIGDhPFo770eUKpkFiAsdjsntWRDoAqOcfvwg/exec';
-
-const $ = id => document.getElementById(id);
-const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
-const short = n => String(n).split('（')[0];
-let BOOT = null, ME = null, ST = null, ADMIN = null, AD = null;
-let lastActive = Date.now();
-
-async function api(action, data) {
-  const res = await fetch(API_URL, { method:'POST', headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body: JSON.stringify({ action, ...(data || {}) }) });
-  const j = await res.json();
-  if (!j.ok) {
-    if (/登入已逾時/.test(j.error)) { if (/後台/.test(j.error)) { ADMIN = null; show('vAdminLogin'); } else if (!SS.on) logout(); }
-    throw new Error(j.error);
-  }
-  return j.data;
-}
-function toast(msg, ms) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), ms || 2500); }
-function buzz() { try { navigator.vibrate && navigator.vibrate(80); } catch (e) {} }
-function show(id) {
-  ['vLogin','vHome','vCount','vUse','vRefill','vAdminLogin','vAdmin','vStation'].forEach(v => $(v).classList.toggle('hide', v !== id));
-  const staff = ['vHome','vCount','vUse','vRefill'].includes(id);
-  $('homeBtn').classList.toggle('hide', !(staff && id !== 'vHome'));
-  $('logoutBtn').classList.toggle('hide', !(staff || id === 'vAdmin'));
-  document.body.classList.toggle('wide', id === 'vAdmin');
-  $('who').textContent = staff && ME ? ME.name : (id === 'vAdmin' ? '護理長後台' : '');
-  window.scrollTo(0, 0);
-}
-function busy(btn, on) { if (!btn) return; btn.disabled = on; if (on) { btn._t = btn.textContent; btn.textContent = '處理中…'; } else if (btn._t) btn.textContent = btn._t; }
-function confirmBox(html, okText) {
-  return new Promise(res => {
-    $('modalBody').innerHTML = html + `<div class="row" style="margin-top:14px"><button class="pri" id="mOk" style="flex:1">${esc(okText || '確定')}</button><button id="mNo" style="flex:1">取消</button></div>`;
-    $('modal').classList.remove('hide');
-    $('mOk').onclick = () => { $('modal').classList.add('hide'); res(true); };
-    $('mNo').onclick = () => { $('modal').classList.add('hide'); res(false); };
-  });
-}
-function promptBox(html, ph) {
-  return new Promise(res => {
-    $('modalBody').innerHTML = html + `<input id="mIn" placeholder="${esc(ph || '')}" style="margin-top:10px"><div class="row" style="margin-top:14px"><button class="pri" id="mOk" style="flex:1">確定</button><button id="mNo" style="flex:1">取消</button></div>`;
-    $('modal').classList.remove('hide'); $('mIn').focus();
-    $('mOk').onclick = () => { const v = $('mIn').value.trim(); if (!v) { $('mIn').focus(); return; } $('modal').classList.add('hide'); res(v); };
-    $('mNo').onclick = () => { $('modal').classList.add('hide'); res(null); };
-  });
-}
-
-/* ===== 掃描器（相機；原生 BarcodeDetector，iPhone 等不支援者自動載入 ZXing-C++ 引擎；也接受掃描槍／手動輸入） ===== */
-const BC_FORMATS = ['qr_code','code_128','ean_13','ean_8','code_39','code_93','data_matrix','itf','upc_a','upc_e','codabar'];
-async function getDetector() {
-  if (!('BarcodeDetector' in window)) await loadScript('https://cdn.jsdelivr.net/npm/barcode-detector@3.2.6/dist/iife/polyfill.js');
-  let fmts = BC_FORMATS;
-  try { const ok = await BarcodeDetector.getSupportedFormats(); fmts = BC_FORMATS.filter(f => ok.includes(f)); } catch (e) {}
-  return new BarcodeDetector({ formats: fmts });
-}
-const CAM_OPTS = { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 }, advanced: [{ focusMode: 'continuous' }] };
-/* 只取畫面中間框框的區域並放大辨識：小條碼辨識率較高 */
-function cropFrame(video, cv) {
-  const w = video.videoWidth, h = video.videoHeight; if (!w) return null;
-  const sx = w * 0.08, sy = h * 0.25, sw = w * 0.84, sh = h * 0.5;
-  const scale = Math.min(2, 1600 / sw);
-  cv.width = sw * scale; cv.height = sh * scale;
-  const g = cv.getContext('2d', { willReadFrequently: true }); g.imageSmoothingEnabled = true;
-  g.drawImage(video, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
-  return cv;
-}
-const Scanner = {
-  stream: null, timer: null, zx: null,
-  async open(title) {
-    $('scanTitle').textContent = title; $('scanManual').value = ''; $('scanMsg').textContent = '將條碼對準框內';
-    $('scanner').classList.remove('hide');
-    return new Promise(resolve => {
-      const done = v => { this.close(); resolve(v); };
-      $('scanCancel').onclick = () => done(null);
-      $('scanOk').onclick = () => { const v = $('scanManual').value.trim(); if (v) done(v); };
-      $('scanManual').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); const v = e.target.value.trim(); if (v) done(v); } };
-      this.start(done).catch(err => { $('scanMsg').textContent = '無法開啟相機：' + err.message + '（可改用手動輸入）'; $('scanManual').focus(); });
-    });
-  },
-  async start(done) {
-    const video = $('scanVideo');
-    this.stream = await navigator.mediaDevices.getUserMedia({ video: CAM_OPTS, audio: false });
-    video.srcObject = this.stream; await video.play();
-    $('scanMsg').textContent = '載入辨識引擎…';
-    const det = await getDetector();
-    $('scanMsg').textContent = '將條碼對準框內（距離約 10～15 公分）';
-    const cv = document.createElement('canvas'); let n = 0;
-    const tick = async () => {
-      if (!this.stream) return;
-      try {
-        const src = (n++ % 2) ? cropFrame(video, cv) : video;
-        const r = src ? await det.detect(src) : [];
-        if (r && r.length) { buzz(); return done(r[0].rawValue); }
-      } catch (e) {}
-      this.timer = setTimeout(tick, 80);
-    };
-    tick();
-  },
-  close() {
-    clearTimeout(this.timer);
-    try { this.zx && this.zx.reset(); } catch (e) {}
-    this.zx = null;
-    if (this.stream) this.stream.getTracks().forEach(t => t.stop());
-    this.stream = null; $('scanVideo').srcObject = null;
-    $('scanner').classList.add('hide');
-  }
-};
-function loadScript(src) {
-  return new Promise((ok, no) => { if (document.querySelector(`script[src="${src}"]`)) return ok(); const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('載入失敗')); document.head.appendChild(s); });
-}
-function drugByBarcode(code) {
-  const c = String(code).trim();
-  return (ST ? ST.drugs : BOOT.drugs).find(d => (d.barcodes || []).includes(c));
-}
-function parseMrn(v) { const m = String(v || '').match(/^\D*(\d{4,10})/); return m ? m[1] : ''; }
-
-/* ===== 登入 ===== */
-let needSet = false;
-async function doLogin() {
-  const btn = $('loginBtn'); $('loginErr').textContent = '';
-  const empId = $('empId').value.trim().toUpperCase();
-  if (!empId) { $('loginErr').textContent = '請輸入員工編號'; return; }
-  const data = { empId };
-  if (BOOT.settings.requirePin) {
-    if (needSet) {
-      const a = $('newPin').value, b = $('newPin2').value;
-      if (!/^\d{4}$/.test(a)) { $('loginErr').textContent = '密碼請設定 4 位數字'; return; }
-      if (a !== b) { $('loginErr').textContent = '兩次輸入的密碼不一樣'; return; }
-      data.newPin = a;
-    } else data.pin = $('pin').value;
-  }
-  busy(btn, true);
-  try {
-    const r = await api('login', data);
-    if (r.needSetPin) {
-      needSet = true; $('pinWrap').classList.add('hide'); $('setPinWrap').classList.remove('hide');
-      $('loginErr').textContent = ''; toast(r.name + '，請先設定密碼'); $('newPin').focus(); return;
-    }
-    ME = r; needSet = false; try { sessionStorage.setItem('me', JSON.stringify(r)); } catch (e) {} $('pin').value = $('newPin').value = $('newPin2').value = '';
-    $('pinWrap').classList.toggle('hide', !BOOT.settings.requirePin); $('setPinWrap').classList.add('hide');
-    lastActive = Date.now();
-    await refresh(); renderHome(); show('vHome'); goParam();
-  } catch (e) { $('loginErr').textContent = e.message; }
-  finally { busy(btn, false); }
-}
-function goParam() {
-  const g = new URLSearchParams(location.search).get('go');
-  if (g && ['use', 'on', 'off', 'refill'].includes(g)) { history.replaceState(null, '', location.pathname); go(g); }
-}
-function logout() {
-  try { sessionStorage.removeItem('me'); } catch (e) {}
-  if (SS.on) { stCamStop(); SS.on = false; SS.staff = null; }
-  ME = null; ST = null; ADMIN = null; AD = null; Scanner.close(); $('modal').classList.add('hide');
-  $('empId').value = ''; $('pin').value = ''; needSet = false;
-  $('pinWrap').classList.toggle('hide', !(BOOT && BOOT.settings.requirePin)); $('setPinWrap').classList.add('hide');
-  show('vLogin');
-}
-async function refresh() { ST = await api('status', { token: ME.token }); }
-
-/* ===== 首頁 ===== */
-function monthsLeft(ym) {
-  if (!ym) return null;
-  const [y, m] = ym.split('-').map(Number); const t = new Date(ST.today);
-  return (y - t.getFullYear()) * 12 + (m - (t.getMonth() + 1));
-}
-function renderHome() {
-  const on = ST.todayCounts.filter(b => b.kind === '上班點班').pop();
-  const off = ST.todayCounts.filter(b => b.kind === '下班核算').pop();
-  const pend = ST.pendingOrders.length;
-  const need = ST.drugs.reduce((s, d) => s + Math.max(0, d.par - d.expected), 0);
-  const tile = (id, title, sub, cls) => `<button class="big ${cls || ''}" data-go="${id}">${title}<small>${sub}</small></button>`;
-  $('homeBtns').innerHTML =
-    tile('on', '☀️ 上班點班', on ? `已完成 ${on.at.slice(11,16)}・${esc(on.by)}` : '今日尚未點班', on ? 'done' : 'todo') +
-    tile('use', '💉 使用登記', '掃病人 QR code ＋ 藥瓶條碼') +
-    tile('refill', '📦 補藥登記', need ? `目前待補 ${need} 支` : '目前不需補藥', need ? 'todo' : '') +
-    tile('off', '🌙 下班核算', off ? `已完成 ${off.at.slice(11,16)}・${esc(off.by)}` : (pend ? `${pend} 筆用藥待確認醫囑` : '今日尚未核算'), off ? 'done' : 'todo');
-  $('homeBtns').querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
-
-  const warnM = BOOT.settings.expiryWarnMonths;
-  $('drugStatus').innerHTML = ST.drugs.map(d => {
-    const lack = d.par - d.expected; const ml = monthsLeft(d.lastExpiry);
-    const tags = [];
-    if (lack > 0) tags.push(`<span class="pill p-warn">待補 ${lack} 支</span>`);
-    if (lack < 0) tags.push(`<span class="pill p-bad">多 ${-lack} 支，請確認</span>`);
-    if (!lack) tags.push(`<span class="pill p-ok">足量</span>`);
-    if (ml != null && ml < 0) tags.push(`<span class="pill p-bad">已過期 ${esc(d.lastExpiry)}</span>`);
-    else if (ml != null && ml <= warnM) tags.push(`<span class="pill p-warn">效期 ${esc(d.lastExpiry)}</span>`);
-    return `<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:8px 0">
-      <div><b>${esc(d.name)}</b> <span class="muted">${esc(d.spec)}・常備 ${d.par}</span></div><div>${tags.join(' ')}</div></div>`;
-  }).join('');
-
-  const rows = ST.todayMoves.map(m => {
-    const mine = m.empId === ME.empId && m.status === '有效' && !m.orderOk;
-    return `<tr class="${m.status === '作廢' ? 'void' : ''}"><td>${m.createdAt.slice(11,16)}</td>
-      <td><span class="pill ${m.type === '使用' ? 'p-pri' : 'p-ok'}">${m.type}</span></td>
-      <td>${esc(m.mrn || '—')}</td><td>${esc(short(m.drugName))} ×${m.qty}${m.method === '手動' ? ' <span class="muted">(手動)</span>' : ''}</td>
-      <td>${esc(m.name)}</td><td>${m.orderOk ? '✔' : ''}</td>
-      <td>${mine ? `<button class="danger" data-void="${m.id}" style="padding:4px 10px">作廢</button>` : ''}</td></tr>`;
-  }).join('');
-  const counts = ST.todayCounts.map(b => `<div class="muted">• ${b.at.slice(11,16)} ${b.kind}（${esc(b.by)}）${b.diffs.length ? '<span class="pill p-bad">差異：' + esc(b.diffs.join('、')) + '</span>' : '<span class="pill p-ok">相符</span>'}</div>`).join('');
-  $('todayList').innerHTML = (counts || '') + (rows ? `<div class="scroll" style="margin-top:8px"><table class="list"><tr><th>時間</th><th>類別</th><th>病歷號</th><th>藥品</th><th>登記人</th><th>醫囑</th><th></th></tr>${rows}</table></div>` : (counts ? '' : '<p class="muted">今天還沒有紀錄</p>'));
-  $('todayList').querySelectorAll('[data-void]').forEach(b => b.onclick = async () => {
-    const reason = await promptBox('<h2>作廢這筆紀錄</h2><p class="muted">紀錄不會刪除，會保留並標示「作廢」。</p>', '作廢原因，例如：掃錯藥');
-    if (!reason) return;
-    try { ST = { ...ST, ...(await api('voidMove', { token: ME.token, id: b.dataset.void, reason })) }; renderHome(); toast('已作廢'); }
-    catch (e) { toast(e.message, 4000); }
-  });
-}
-function go(where) {
-  if (where === 'on' || where === 'off') openCount(where === 'on' ? '上班點班' : '下班核算');
-  if (where === 'use') openUse();
-  if (where === 'refill') openRefill();
-}
-
-/* ===== 點班／核算 ===== */
-let countKind = '上班點班';
-function openCount(kind) {
-  countKind = kind; $('countErr').textContent = '';
-  $('countTitle').textContent = kind === '上班點班' ? '☀️ 上班點班' : '🌙 下班核算';
-  $('countHint').textContent = kind === '上班點班'
-    ? '請實際清點每種藥的現存支數，並確認最近一支的效期。'
-    : '確認今日每位病人的用藥都有醫囑，再清點現存支數。系統會自動比對「常備數 − 使用 ＋ 補入」。';
-  const isOff = kind === '下班核算';
-  $('orderBox').classList.toggle('hide', !isOff);
-  if (isOff) {
-    const list = ST.pendingOrders;
-    $('orderList').innerHTML = list.length ? list.map(m => `<label class="chk"><input type="checkbox" data-oid="${m.id}">
-      <div><b>病歷號 ${esc(m.mrn)}</b>　${esc(short(m.drugName))} ×${m.qty}<div class="muted">${m.date === ST.today ? '' : m.date + ' '}${m.createdAt.slice(11,16)}・${esc(m.name)}登記</div></div></label>`).join('')
-      : '<p class="muted">今日沒有用藥紀錄，不需確認醫囑。</p>';
-    $('checkAll').classList.toggle('hide', list.length < 2);
-  }
-  $('countDrugs').innerHTML = ST.drugs.map(d => `<div class="drug" data-code="${d.code}">
-      <div class="nm">${esc(d.name)}</div><div class="muted">${esc(d.spec)}・常備數 <b>${d.par}</b> 支</div>
-      <div class="row" style="margin-top:8px;align-items:flex-end">
-        <div><label>實點支數</label><div class="stepper"><button type="button" data-d="-1">−</button><input type="number" inputmode="numeric" min="0" class="cnt" placeholder="?"><button type="button" data-d="1">＋</button></div></div>
-        <div style="flex:1;min-width:150px"><label>最近效期（年-月）${isOff ? '<span class="muted">選填</span>' : ''}</label><input type="month" class="exp" value="${esc(d.lastExpiry || '')}"></div>
+  <!-- ===================== 管理者 ===================== -->
+  <div id="adminView" class="hidden">
+    <header class="bar"><h1>零星加班統計 · 後台</h1><span class="chip" id="adminChip">管理者</span></header>
+    <div class="wrap wide">
+      <div class="card" id="adminLoginCard">
+        <h2>管理者登入</h2>
+        <div class="row">
+          <input type="password" id="adminPwd" placeholder="管理者密碼" autocomplete="current-password">
+          <button class="pri" id="adminLoginBtn" style="flex:0 0 auto">登入</button>
+        </div>
+        <div class="hint" id="backToStaff"></div>
       </div>
-      <div class="misBox hide"><div class="err misText"></div><label>差異說明（必填）</label><input class="note" maxlength="200" placeholder="例如：急救使用，已請領中"></div>
-    </div>`).join('');
-  $('countDrugs').querySelectorAll('.stepper').forEach(s => {
-    const inp = s.querySelector('input');
-    s.querySelectorAll('button').forEach(b => b.onclick = () => { const v = (inp.value === '' ? 0 : +inp.value) + +b.dataset.d; inp.value = Math.max(0, v); });
-  });
-  show('vCount');
-}
-async function submitCount() {
-  const btn = $('countSubmit'); $('countErr').textContent = '';
-  const counts = [...$('countDrugs').querySelectorAll('.drug')].map(el => ({
-    code: el.dataset.code, actual: el.querySelector('.cnt').value, expiry: el.querySelector('.exp').value, note: el.querySelector('.note').value.trim()
-  }));
-  const empty = counts.find(c => c.actual === '');
-  if (empty) { $('countErr').textContent = '每種藥都要填寫實點支數'; return; }
-  const confirms = [...$('orderList').querySelectorAll('[data-oid]')].filter(x => x.checked).map(x => x.dataset.oid);
-  if (countKind === '下班核算' && confirms.length < ST.pendingOrders.length) { $('countErr').textContent = '請先逐筆確認醫囑（還有 ' + (ST.pendingOrders.length - confirms.length) + ' 筆未勾選）。\n若有漏開醫囑，請先通知醫師補開再勾選。'; return; }
-  busy(btn, true);
-  try {
-    const r = await api('submitCount', { token: ME.token, kind: countKind, counts, confirms });
-    if (!r.saved) {
-      r.mismatch.forEach(m => {
-        const el = $('countDrugs').querySelector(`[data-code="${m.code}"]`);
-        el.classList.add('mis'); el.querySelector('.misBox').classList.remove('hide');
-        el.querySelector('.misText').textContent = `實點 ${m.actual} 支，與系統帳上不符（${m.diff > 0 ? '多' : '少'} ${Math.abs(m.diff)} 支）。請再清點一次；確認無誤請填寫說明。`;
-      });
-      $('countErr').textContent = '有 ' + r.mismatch.length + ' 種藥支數不符，請確認後填寫說明再送出。';
-      $('countDrugs').querySelector('.mis').scrollIntoView({ behavior: 'smooth', block: 'center' });
-      return;
+
+      <div id="adminMain" class="hidden">
+        <div class="card">
+          <div class="toolbar">
+            <button id="prevPeriod">◀</button>
+            <strong id="periodLabel" style="flex:0 0 auto"></strong>
+            <button id="nextPeriod">▶</button>
+            <input type="date" id="fromDate"> ～ <input type="date" id="toDate">
+            <select id="unitFilter"></select>
+            <select id="sortMode" title="排序方式">
+              <option value="date">排序：日期 → 單位 → 人員</option>
+              <option value="person">排序：單位 → 人員 → 日期</option>
+            </select>
+            <button id="reloadBtn">重新整理</button>
+          </div>
+          <div class="stats" style="margin-top:12px">
+            <div class="stat"><b id="stCount">0</b><span>筆紀錄</span></div>
+            <div class="stat"><b id="stPeople">0</b><span>人</span></div>
+            <div class="stat"><b id="stDays">0</b><span>人次天數</span></div>
+            <div class="stat"><b id="stMin">0</b><span>總分鐘</span></div>
+          </div>
+          <div class="toolbar" style="margin-top:12px">
+            <button class="pri" id="printBtn">🖨 列印統計表</button>
+            <label style="font-size:14px;display:flex;gap:4px;align-items:center;flex:0 0 auto"><input type="checkbox" id="withSummary" checked style="width:auto"> 附每人合計頁</label>
+            <button id="xlsxBtn">⬇ 下載 Excel</button>
+            <button id="adminAddBtn">＋ 代填一筆</button>
+            <button id="settingsBtn">⚙ 設定</button>
+            <button class="ghost" id="adminLogoutBtn">登出</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>明細</h2>
+          <div class="tbl-wrap"><table class="list" id="adminTable"></table></div>
+        </div>
+        <div class="card">
+          <h2>每人合計</h2>
+          <div class="tbl-wrap"><table class="list" id="sumTable"></table></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== 個人資料 ===================== -->
+  <div class="modal hidden" id="profileModal">
+    <div class="sheet">
+      <div class="sheet-h"><h2>個人資料</h2></div>
+      <div class="card">
+        <div class="hint">第一次使用請填寫，之後會自動帶入。</div>
+        <label class="f">單位 <b>*</b></label>
+        <select id="pfUnit"></select>
+        <label class="f">員工代號 <b>*</b></label>
+        <input id="pfEmp" inputmode="numeric" placeholder="例：1477">
+        <label class="f">姓名 <b>*</b></label>
+        <input id="pfName" placeholder="請填本名">
+        <label class="f">身分 <b>*</b></label>
+        <select id="pfType"><option value="">請選擇</option><option value="正式">正式</option><option value="兼職">兼職</option></select>
+        <div class="hint err" id="pfErr"></div>
+      </div>
+      <div class="sheet-f">
+        <button id="pfCancel">取消</button>
+        <button class="pri" id="pfSave">儲存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== 加班紀錄表單 ===================== -->
+  <div class="modal hidden" id="recModal">
+    <div class="sheet">
+      <div class="sheet-h"><h2 id="recTitle">新增加班紀錄</h2><button class="ghost" id="recClose">✕</button></div>
+
+      <div class="card hidden" id="recWhoCard">
+        <h2>人員</h2>
+        <div class="row">
+          <div><label class="f">單位 <b>*</b></label><select id="rfUnit"></select></div>
+          <div><label class="f">員工代號 <b>*</b></label><input id="rfEmp" inputmode="numeric"></div>
+          <div><label class="f">姓名 <b>*</b></label><input id="rfName"></div>
+          <div><label class="f">身分</label><select id="rfType"><option value="">（依個人資料）</option><option value="正式">正式</option><option value="兼職">兼職</option></select></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row">
+          <div><label class="f">加班日期 <b>*</b></label><input type="date" id="rfDate"></div>
+          <div><label class="f">班別 <b>*</b></label><select id="rfShift"></select></div>
+        </div>
+        <div class="row">
+          <div><label class="f">開始時間 <b>*</b></label><input id="rfStart" class="t24" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="例：1200"></div>
+          <div><label class="f">結束時間 <b>*</b></label><input id="rfEnd" class="t24" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="例：1215"></div>
+        </div>
+        <div style="margin-top:8px" id="rfMinutes"></div>
+      </div>
+
+      <div class="card">
+        <h2>加班理由</h2>
+        <label class="f" style="margin-top:0">加班類型 <b>*</b></label>
+        <div class="kind-row">
+          <button type="button" class="kind" data-kind="patient">🩺 和病人有關<small>要填病歷號</small></button>
+          <button type="button" class="kind" data-kind="other">📋 其他加班事件<small>行政、環境整理、教學等</small></button>
+        </div>
+        <div id="patientBox" class="hidden">
+          <div class="row">
+            <div><label class="f">最後一位病人病歷號 <b>*</b></label><input id="rfChart" inputmode="numeric" placeholder="例：729389"></div>
+            <div><label class="f">病人姓名（選填）</label><input id="rfPatient" placeholder="例：王家棉"></div>
+          </div>
+          <div class="hint" id="rfPatientHint">為了個資保護，姓名只會存成遮罩後的樣子，例如：王家棉 → 王0棉</div>
+        </div>
+        <label class="f">加班理由 <b>*</b></label>
+        <textarea id="rfReason" placeholder="例：協助李醫師做胃大鏡、核對檢體"></textarea>
+        <div class="hint" id="rfPreview"></div>
+      </div>
+
+      <div class="card">
+        <h2>加補時間（選填）</h2>
+        <div class="hint" style="margin-bottom:8px">當天有提早上班、延後下班或少上的時段，請在這裡加一段。時數會自動計算。</div>
+        <div class="warnbox" style="margin:0 0 8px">⚠️ 此表格上所記錄的積、補時數，<b>仍需上電腦 key OF00</b>。此登記表僅提供核對，<b>不代表協助申請</b>。</div>
+        <div id="adjList"></div>
+        <button id="adjAdd">＋ 新增一段</button>
+        <div class="hint" id="adjPreview"></div>
+      </div>
+
+      <div class="card"><div class="hint err" id="rfErr"></div></div>
+      <div class="sheet-f">
+        <button class="danger hidden" id="rfDelete">刪除</button>
+        <button class="pri" id="rfSave">儲存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== 後台設定 ===================== -->
+  <div class="modal hidden" id="settingsModal">
+    <div class="sheet">
+      <div class="sheet-h"><h2>報表設定</h2></div>
+      <div class="card">
+        <label class="f">報表標題</label>
+        <input id="stTitle">
+        <label class="f">簽名欄（用逗號分隔）</label>
+        <input id="stSigners" placeholder="護理長,督導,主任">
+        <label class="f">統計週期開始日（每月幾號）</label>
+        <input id="stDay" type="number" min="1" max="28">
+        <div class="hint">例如填 21：統計期間就是 9/21～10/20。<br>班別代號和單位請直接到試算表的「班別」「單位」分頁修改。</div>
+      </div>
+      <div class="card">
+        <h2>⏰ 截止時間</h2>
+        <div class="row">
+          <div><label class="f">期間結束後第幾天截止</label><input id="stLockDays" type="number" min="0" max="15"></div>
+          <div><label class="f">截止時刻（24 小時制）</label><input id="stLockTime" class="t24" inputmode="numeric" maxlength="5" placeholder="2355"></div>
+        </div>
+        <div class="hint" id="stLockHint"></div>
+      </div>
+      <div class="card">
+        <h2>🔔 LINE 群組自動提醒</h2>
+        <div class="row">
+          <div><label class="f">每月幾號提醒「登記截止」（可填多個，用逗號隔開）</label><input id="stRemindDays" placeholder="20"></div>
+          <div><label class="f">幾點發送（6～22）</label><input id="stRemindHour" type="number" min="6" max="22"></div>
+        </div>
+        <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="stMonthEnd" style="width:auto">每月最後一天另外提醒「上電腦 key OF00 申請積補時數」（同一時間發送）</label>
+        <div id="remStatus" class="hint" style="margin-top:10px"></div>
+        <div class="row" style="margin-top:10px">
+          <button id="remTest" style="flex:0 0 auto">測試：登記截止提醒</button>
+          <button id="remTest2" style="flex:0 0 auto">測試：月底積補提醒</button>
+          <button id="remUnbind" class="danger" style="flex:0 0 auto">解除綁定群組</button>
+        </div>
+      </div>
+      <div class="sheet-f">
+        <button id="stCancel">取消</button>
+        <button class="pri" id="stSave">儲存</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="printArea"></div>
+  <div id="toast"></div>
+
+  <script>
+    /* ======================== 設定區 ======================== */
+    const API_URL = 'https://script.google.com/macros/s/AKfycbwZ6pjUcNMW_ZOYT_afizwnVnnx05lnW94g34bScACtVcXYKTGFCtuLyhuaxSnxsauB/exec';   // ← Apps Script 網頁應用程式網址（結尾 /exec）
+    const LIFF_ID = '2012308174-OAurMLpM';   // ← 新建的 LIFF ID
+    /* ======================================================== */
+
+    const $ = id => document.getElementById(id);
+    const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
+    const params = new URLSearchParams(location.search);
+    const ADMIN_ONLY = params.get('admin') === '1';
+
+    let idToken = null, lineName = '';
+    let shifts = [], units = [], settings = { title: '', signers: '', periodStartDay: 21, lockDays: 1, lockTime: '23:55' };
+    let serverNow = '', reminder = null;
+    let profile = null, myRecords = [];
+    let adminToken = null, adminRecords = [], period = null;
+    let editing = null;          // { mode: 'staff'|'admin', rec }
+    let recKind = '';            // 'patient' | 'other'
+    function setKind(k) {
+      recKind = k;
+      document.querySelectorAll('.kind').forEach(b => b.classList.toggle('on', b.dataset.kind === k));
+      document.querySelector('.kind-row').classList.remove('need');
+      $('patientBox').classList.toggle('hidden', k !== 'patient');
+      $('rfReason').placeholder = k === 'other' ? '例：盤點衛材、整理檢查室、新人教學' : '例：協助李醫師做胃大鏡、核對檢體';
     }
-    ST = { ...ST, ...r }; renderHome(); show('vHome'); toast(countKind + '完成 ✔');
-  } catch (e) { $('countErr').textContent = e.message; }
-  finally { busy(btn, false); }
-}
-
-/* ===== 使用登記 ===== */
-let useMrn = '', useItems = {};
-function openUse() {
-  useMrn = ''; useItems = {}; $('mrnInput').value = ''; $('useNote').value = ''; $('useErr').textContent = '';
-  $('mrnShow').classList.add('hide');
-  $('manualDrugs').innerHTML = ST.drugs.map(d => `<button data-m="${d.code}">${esc(short(d.name))}</button>`).join('');
-  $('manualDrugs').querySelectorAll('[data-m]').forEach(b => b.onclick = () => addUseItem(b.dataset.m, '手動'));
-  renderUseItems(); show('vUse');
-}
-function setMrn(v) {
-  const m = parseMrn(v);
-  if (!m) { toast('讀不到病歷號，請重新掃描或手動輸入', 3500); return false; }
-  useMrn = m; $('mrnInput').value = m; $('mrnShow').textContent = '病歷號 ' + m; $('mrnShow').classList.remove('hide');
-  return true;
-}
-function addUseItem(code, method) {
-  const it = useItems[code] || (useItems[code] = { qty: 0, scan: 0, manual: 0 });
-  it.qty++; method === '手動' ? it.manual++ : it.scan++;
-  const d = ST.drugs.find(x => x.code === code);
-  toast(`${short(d.name)} +1（共 ${it.qty} 支）`); renderUseItems();
-}
-function renderUseItems() {
-  const keys = Object.keys(useItems).filter(k => useItems[k].qty > 0);
-  $('useItems').innerHTML = keys.length ? keys.map(k => {
-    const d = ST.drugs.find(x => x.code === k), it = useItems[k];
-    return `<div class="drug row" style="justify-content:space-between"><div><div class="nm">${esc(d.name)}</div><div class="muted">${esc(d.spec)}${it.manual ? '・含手動 ' + it.manual + ' 支' : ''}</div></div>
-      <div class="stepper"><button data-k="${k}" data-d="-1">−</button><input value="${it.qty}" readonly><button data-k="${k}" data-d="1">＋</button></div></div>`;
-  }).join('') : '<p class="muted">尚未加入藥品</p>';
-  $('useItems').querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
-    const it = useItems[b.dataset.k]; const d = +b.dataset.d;
-    if (d > 0) { it.qty++; it.manual++; } else { it.qty--; if (it.manual > 0) it.manual--; else it.scan--; }
-    renderUseItems();
-  });
-}
-async function scanDrugLoop() {
-  const code = await Scanner.open('掃描藥瓶條碼');
-  if (!code) return;
-  const d = drugByBarcode(code);
-  if (d) { addUseItem(d.code, '掃描'); return; }
-  const ok = await confirmBox(`<h2>這個條碼尚未設定</h2><p class="muted">條碼：${esc(code)}</p><p>可能是新的包裝。請改用下方「手動選擇藥品」，並通知護理長到後台綁定此條碼。</p>`, '我知道了');
-  if (ok) document.querySelector('#vUse details').open = true;
-}
-async function submitUse() {
-  const btn = $('useSubmit'); $('useErr').textContent = '';
-  if (!useMrn && $('mrnInput').value.trim()) setMrn($('mrnInput').value);
-  if (!useMrn) { $('useErr').textContent = '請先掃描病人 QR code 或輸入病歷號'; return; }
-  const items = [];
-  Object.keys(useItems).forEach(k => {
-    const it = useItems[k]; if (it.qty <= 0) return;
-    if (it.scan > 0) items.push({ code: k, qty: it.scan, method: '掃描' });
-    if (it.manual > 0) items.push({ code: k, qty: it.manual, method: '手動' });
-  });
-  if (!items.length) { $('useErr').textContent = '請掃描使用的藥瓶條碼'; return; }
-  const sum = Object.keys(useItems).filter(k => useItems[k].qty > 0).map(k => `${esc(ST.drugs.find(x => x.code === k).name)} × <b>${useItems[k].qty}</b>`).join('<br>');
-  if (!await confirmBox(`<h2>確認登記</h2><p>病歷號 <b>${esc(useMrn)}</b></p><p>${sum}</p>`, '確認登記')) return;
-  busy(btn, true);
-  try {
-    ST = { ...ST, ...(await api('addUse', { token: ME.token, mrn: useMrn, items, note: $('useNote').value.trim() })) };
-    renderHome(); show('vHome'); toast('已登記 ✔');
-  } catch (e) { $('useErr').textContent = e.message; }
-  finally { busy(btn, false); }
-}
-
-/* ===== 補藥 ===== */
-function openRefill() {
-  $('refillErr').textContent = ''; $('refillNote').value = '';
-  $('refillDrugs').innerHTML = ST.drugs.map(d => {
-    const need = Math.max(0, d.par - d.expected);
-    return `<div class="drug row" data-code="${d.code}" style="justify-content:space-between"><div><div class="nm">${esc(d.name)}</div><div class="muted">常備 ${d.par}・目前應有 ${d.expected}</div></div>
-      <div class="stepper"><button data-d="-1">−</button><input type="number" inputmode="numeric" min="0" value="${need}"><button data-d="1">＋</button></div></div>`;
-  }).join('');
-  $('refillDrugs').querySelectorAll('.stepper').forEach(s => {
-    const inp = s.querySelector('input');
-    s.querySelectorAll('button').forEach(b => b.onclick = () => { inp.value = Math.max(0, (+inp.value || 0) + +b.dataset.d); });
-  });
-  show('vRefill');
-}
-async function submitRefill() {
-  const btn = $('refillSubmit'); $('refillErr').textContent = '';
-  const items = [...$('refillDrugs').querySelectorAll('.drug')].map(el => ({ code: el.dataset.code, qty: +el.querySelector('input').value || 0, method: '手動' })).filter(x => x.qty > 0);
-  if (!items.length) { $('refillErr').textContent = '請填寫補入支數'; return; }
-  const sum = items.map(x => `${esc(ST.drugs.find(d => d.code === x.code).name)} × <b>${x.qty}</b>`).join('<br>');
-  if (!await confirmBox(`<h2>確認補入</h2><p>${sum}</p>`, '確認補入')) return;
-  busy(btn, true);
-  try { ST = { ...ST, ...(await api('addRefill', { token: ME.token, items, note: $('refillNote').value.trim() })) }; renderHome(); show('vHome'); toast('已補入 ✔'); }
-  catch (e) { $('refillErr').textContent = e.message; }
-  finally { busy(btn, false); }
-}
-
-/* ===== 後台 ===== */
-let aTab = 'report';
-const TABS = [['report','報表／匯出'],['moves','用藥明細'],['counts','點班紀錄'],['drugs','藥品與條碼'],['staff','人員'],['audit','修改紀錄'],['settings','設定']];
-async function adminLogin() {
-  const btn = $('adminLoginBtn'); $('adminErr').textContent = ''; busy(btn, true);
-  try {
-    ADMIN = (await api('adminLogin', { password: $('adminPw').value })).token; $('adminPw').value = '';
-    const t = (BOOT && BOOT.today) || new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
-    $('aFrom').value = t.slice(0, 8) + '01'; $('aTo').value = t;
-    await loadAdmin(); show('vAdmin');
-  } catch (e) { $('adminErr').textContent = e.message; }
-  finally { busy(btn, false); }
-}
-async function loadAdmin() {
-  AD = await api('adminData', { token: ADMIN, from: $('aFrom').value, to: $('aTo').value });
-  renderAdmin();
-}
-function renderAdmin() {
-  $('aTabs').innerHTML = TABS.map(([k, n]) => `<button class="${k === aTab ? 'on' : ''}" data-t="${k}">${n}</button>`).join('');
-  $('aTabs').querySelectorAll('[data-t]').forEach(b => b.onclick = () => { aTab = b.dataset.t; renderAdmin(); });
-  const f = { report: aReport, moves: aMoves, counts: aCounts, drugs: aDrugs, staff: aStaff, audit: aAudit, settings: aSettings }[aTab];
-  $('aBody').innerHTML = ''; f();
-}
-function datesBetween(a, b) { const out = []; let d = new Date(a + 'T00:00:00Z'); const e = new Date(b + 'T00:00:00Z'); while (d <= e) { out.push(d.toISOString().slice(0, 10)); d = new Date(d.getTime() + 86400e3); } return out; }
-function dailyRows(onlyActive) {
-  const drugs = AD.drugs.filter(d => d.active !== '否');
-  const counts = AD.counts.filter(c => c.status === '有效'), moves = AD.moves.filter(m => m.status === '有效');
-  const dates = datesBetween($('aFrom').value || AD.status.today, $('aTo').value || AD.status.today);
-  const rows = [];
-  dates.forEach(dt => {
-    const lastBatch = kind => { const cs = counts.filter(c => c.date === dt && c.kind === kind); if (!cs.length) return null; const last = cs.reduce((a, b) => b.createdAt >= a.createdAt ? b : a); return cs.filter(c => c.batchId === last.batchId); };
-    const on = lastBatch('上班點班'), off = lastBatch('下班核算');
-    const uses = moves.filter(m => m.date === dt && m.type === '使用'), refs = moves.filter(m => m.date === dt && m.type === '補入');
-    if (onlyActive && !on && !off && !uses.length && !refs.length) return;
-    const notes = [];
-    [on, off].forEach(b => b && b.forEach(c => { if (+c.diff) notes.push(`${c.kind.slice(0,2)} ${short(c.drugName)} ${c.diff > 0 ? '+' : ''}${c.diff}：${c.note}`); }));
-    const sumBy = (arr) => drugs.map(d => arr.filter(m => m.drugCode === d.code).reduce((s, m) => s + +m.qty, 0));
-    rows.push({
-      date: dt,
-      on: on ? { at: on[0].createdAt.slice(11, 16), by: on[0].name, vals: drugs.map(d => (on.find(c => c.drugCode === d.code) || {}).actual ?? '') } : null,
-      off: off ? { at: off[0].createdAt.slice(11, 16), by: off[0].name, vals: drugs.map(d => (off.find(c => c.drugCode === d.code) || {}).actual ?? '') } : null,
-      use: sumBy(uses), ref: sumBy(refs), pts: new Set(uses.map(m => m.mrn)).size,
-      order: uses.length ? `${uses.filter(m => m.orderOk).length}/${uses.length}` : '—',
-      ok: !notes.length && !!on && !!off, notes
+    document.querySelector('.kind-row').addEventListener('click', e => {
+      const b = e.target.closest('.kind'); if (b) { setKind(b.dataset.kind); updateFormPreview(); }
     });
-  });
-  return { drugs, rows };
-}
-function aReport() {
-  const { drugs, rows } = dailyRows($('onlyAct') ? $('onlyAct').checked : false);
-  const missOn = rows.filter(r => !r.on && (r.use.some(x => x) || r.off)).length;
-  const dn = drugs.map(d => esc(short(d.name)));
-  $('aBody').innerHTML = `<div class="card">
-    <div class="row"><button class="pri" id="pPrint">🖨 列印點班紀錄表</button><button id="pXlsx">⬇ 下載 Excel</button>
-    <label style="margin:0;display:flex;gap:6px;align-items:center"><input type="checkbox" id="onlyAct" style="width:auto"> 只列有紀錄的日期</label></div>
-    <p class="muted">期間內：用藥 ${AD.moves.filter(m => m.status === '有效' && m.type === '使用').length} 筆，差異 ${rows.filter(r => r.notes.length).length} 天，待確認醫囑 ${AD.status.pendingOrders.length} 筆${missOn ? `，有 ${missOn} 天缺上班點班` : ''}。</p>
-    <div class="scroll"><table class="list nw"><tr><th>日期</th><th>上班點班</th>${dn.map(n => `<th>${n}</th>`).join('')}<th>使用</th><th>補入</th><th>下班核算</th>${dn.map(n => `<th>${n}</th>`).join('')}<th>醫囑</th><th>結果</th></tr>
-    ${rows.map(r => `<tr><td>${r.date.slice(5)}</td><td>${r.on ? r.on.at + ' ' + esc(r.on.by) : '<span class="muted">—</span>'}</td>${(r.on ? r.on.vals : drugs.map(() => '')).map(v => `<td>${v}</td>`).join('')}
-      <td>${r.use.reduce((a, b) => a + b, 0) || ''}</td><td>${r.ref.reduce((a, b) => a + b, 0) || ''}</td>
-      <td>${r.off ? r.off.at + ' ' + esc(r.off.by) : '<span class="muted">—</span>'}</td>${(r.off ? r.off.vals : drugs.map(() => '')).map(v => `<td>${v}</td>`).join('')}
-      <td>${r.order}</td><td>${r.notes.length ? '<span class="pill p-bad">差異</span>' : (r.on || r.off ? '<span class="pill p-ok">相符</span>' : '')}</td></tr>`).join('')}</table></div></div>`;
-  const oa = $('onlyAct'); oa.checked = !!window._onlyAct; oa.onchange = () => { window._onlyAct = oa.checked; aReport(); };
-  $('pPrint').onclick = printReport; $('pXlsx').onclick = exportXlsx;
-}
-function aMoves() {
-  const list = AD.moves.slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  $('aBody').innerHTML = `<div class="card"><div class="scroll"><table class="list"><tr><th>時間</th><th>類別</th><th>病歷號</th><th>藥品</th><th>支數</th><th>方式</th><th>登記人</th><th>醫囑確認</th><th>備註</th><th></th></tr>
-    ${list.map(m => `<tr class="${m.status === '作廢' ? 'void' : ''}"><td>${m.createdAt.slice(5, 16)}</td><td>${m.type}</td><td>${esc(m.mrn || '—')}</td><td>${esc(short(m.drugName))}</td><td>${m.qty}</td><td>${m.method}</td><td>${esc(m.name)}</td><td>${m.orderOk ? esc(m.orderBy) : (m.type === '使用' ? '<span class="pill p-warn">待確認</span>' : '')}</td><td>${esc(m.note)}</td>
-      <td>${m.status === '有效' ? `<button class="danger" data-v="${m.id}" style="padding:4px 10px">作廢</button>` : '作廢'}</td></tr>`).join('') || '<tr><td colspan="10" class="muted">期間內無資料</td></tr>'}</table></div></div>`;
-  $('aBody').querySelectorAll('[data-v]').forEach(b => b.onclick = () => adminVoid('move', b.dataset.v));
-}
-function aCounts() {
-  const b = {};
-  AD.counts.forEach(c => { (b[c.batchId] = b[c.batchId] || []).push(c); });
-  const list = Object.values(b).sort((x, y) => y[0].createdAt.localeCompare(x[0].createdAt));
-  $('aBody').innerHTML = `<div class="card"><div class="scroll"><table class="list"><tr><th>時間</th><th>類別</th><th>點班人</th><th>內容（實點／應有・效期）</th><th>差異說明</th><th></th></tr>
-    ${list.map(cs => { const c = cs[0]; return `<tr class="${c.status === '作廢' ? 'void' : ''}"><td>${c.createdAt.slice(5, 16)}</td><td>${c.kind}</td><td>${esc(c.empId + ' ' + c.name)}</td>
-      <td>${cs.map(x => `${esc(short(x.drugName))} ${x.actual}/${x.expected}${x.expiry ? '・' + x.expiry : ''}`).join('<br>')}</td>
-      <td>${cs.filter(x => +x.diff).map(x => `<span class="pill p-bad">${esc(short(x.drugName))} ${x.diff > 0 ? '+' : ''}${x.diff}</span> ${esc(x.note)}`).join('<br>')}</td>
-      <td>${c.status === '有效' ? `<button class="danger" data-v="${c.batchId}" style="padding:4px 10px">作廢</button>` : '作廢'}</td></tr>`; }).join('') || '<tr><td colspan="6" class="muted">期間內無資料</td></tr>'}</table></div></div>`;
-  $('aBody').querySelectorAll('[data-v]').forEach(b => b.onclick = () => adminVoid('count', b.dataset.v));
-}
-async function adminVoid(kind, id) {
-  const reason = await promptBox('<h2>作廢紀錄</h2><p class="muted">資料不會刪除，會標示「作廢」並記錄在修改紀錄。</p>', '作廢原因');
-  if (!reason) return;
-  try { await api('adminVoid', { token: ADMIN, kind, id, reason }); await loadAdmin(); toast('已作廢'); } catch (e) { toast(e.message, 4000); }
-}
-function aDrugs() {
-  $('aBody').innerHTML = AD.drugs.map(d => `<div class="card" data-code="${d.code}">
-      <div class="row"><div style="flex:2;min-width:180px"><label style="margin-top:0">藥名</label><input class="dn" value="${esc(d.name)}"></div>
-        <div style="flex:1;min-width:120px"><label style="margin-top:0">規格</label><input class="ds" value="${esc(d.spec)}"></div>
-        <div style="width:90px"><label style="margin-top:0">常備數</label><input class="dp" type="number" min="0" value="${d.par}"></div>
-        <div style="width:80px"><label style="margin-top:0">排序</label><input class="do" type="number" value="${d.sort}"></div>
-        <div style="width:90px"><label style="margin-top:0">啟用</label><select class="da"><option ${d.active !== '否' ? 'selected' : ''}>是</option><option ${d.active === '否' ? 'selected' : ''}>否</option></select></div></div>
-      <label>已綁定條碼</label><div class="chips">${String(d.barcodes || '').split(',').filter(Boolean).map(b => `<span>${esc(b)}<button data-rm="${esc(b)}" title="移除">×</button></span>`).join('') || '<span class="muted" style="background:none">尚未綁定，同仁掃描時會無法辨識</span>'}</div>
-      <div class="row" style="margin-top:10px"><button class="pri dSave">儲存</button><button class="dBind">📷 掃描綁定條碼</button></div></div>`).join('') +
-    `<div class="card"><h2>新增藥品</h2><div class="row"><input id="nDn" placeholder="藥名" style="flex:2;min-width:160px"><input id="nDs" placeholder="規格" style="flex:1;min-width:120px"><input id="nDp" type="number" min="0" placeholder="常備數" style="width:100px"><button class="pri" id="nDsave">新增</button></div></div>`;
-  $('aBody').querySelectorAll('.card[data-code]').forEach(el => {
-    const code = el.dataset.code;
-    el.querySelector('.dSave').onclick = async () => {
-      try { const r = await api('saveDrug', { token: ADMIN, drug: { code, name: el.querySelector('.dn').value, spec: el.querySelector('.ds').value, par: el.querySelector('.dp').value, sort: el.querySelector('.do').value, active: el.querySelector('.da').value } }); AD.drugs = r.drugs; aDrugs(); toast('已儲存'); } catch (e) { toast(e.message, 4000); }
-    };
-    el.querySelector('.dBind').onclick = async () => {
-      const bc = await Scanner.open('掃描「' + el.querySelector('.dn').value + '」的瓶身條碼');
-      if (!bc) return;
-      try { const r = await api('bindBarcode', { token: ADMIN, code, barcode: bc }); AD.drugs = r.drugs; aDrugs(); toast('已綁定 ' + bc); } catch (e) { toast(e.message, 4000); }
-    };
-    el.querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => {
-      if (!await confirmBox(`<h2>移除條碼？</h2><p>${esc(b.dataset.rm)}</p>`, '移除')) return;
-      try { const r = await api('bindBarcode', { token: ADMIN, code, barcode: b.dataset.rm, remove: true }); AD.drugs = r.drugs; aDrugs(); } catch (e) { toast(e.message, 4000); }
+    const PATIENT_WORDS = /病人|病患|個案|化療|胃鏡|大腸鏡|內視鏡|ERCP|超音波|檢查|輸血|打針|點滴|醫囑|術後|治療|高壓氧|延遲|病歷|急診|送診/i;
+
+    /* ---------------- 共用工具 ---------------- */
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+    function toast(msg) {
+      const t = $('toast'); t.textContent = msg; t.classList.add('show');
+      clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2200);
+    }
+    function store(k, v) { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch (e) {} }
+    function load(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
+
+    // LINE 登入憑證會過期（頁面開著很久沒關時）→ 自動重新登入
+    function tokenExpired() {
+      try { const d = window.liff && liff.getDecodedIDToken(); return !!(d && d.exp * 1000 < Date.now() + 60000); }
+      catch (e) { return false; }
+    }
+    function relogin() {
+      toast('LINE 登入逾時，正在重新登入…');
+      try { liff.logout(); } catch (e) {}
+      liff.login({ redirectUri: location.href.split('#')[0] });
+    }
+    function needRelogin() {
+      if (ADMIN_ONLY || !LIFF_ID || !window.liff || !idToken) return false;
+      if (tokenExpired()) { relogin(); return true; }
+      return false;
+    }
+    function showFormErr(msg) {
+      $('rfErr').textContent = msg;
+      toast(msg);
+      setTimeout(() => $('rfErr').scrollIntoView({ behavior: 'smooth', block: 'center' }), 30);
+    }
+
+    async function api(action, payload = {}) {
+      if (!API_URL) throw new Error('尚未完成設定：index.html 的 API_URL 還沒填');
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(Object.assign({ action, idToken }, payload))
+      });
+      const j = await res.json();
+      if (!j.ok && /LINE 登入已過期/.test(j.error || '') && !ADMIN_ONLY && LIFF_ID && window.liff) {
+        relogin();
+        throw new Error('LINE 登入逾時，正在重新登入，請登入後再操作一次');
+      }
+      if (!j.ok) throw new Error(j.error || '發生錯誤');
+      return j.data;
+    }
+
+    function maskName(s) {
+      const ch = Array.from(String(s || '').trim().replace(/\s+/g, ''));
+      if (ch.length === 0) return '';
+      if (ch.length === 1) return ch[0];
+      if (ch.length === 2) return ch[0] + '0';
+      return ch[0] + '0'.repeat(ch.length - 2) + ch[ch.length - 1];
+    }
+    /** 24 小時制：1730、930、17:30、17.30 → "17:30"；不合法回傳 "" */
+    function normT(v) {
+      const d = String(v || '').replace(/[^\d]/g, '');
+      if (d.length < 3 || d.length > 4) return '';
+      const h = +d.slice(0, d.length - 2), m = +d.slice(-2);
+      if (h > 23 || m > 59) return '';
+      return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+    }
+    document.addEventListener('focusout', e => {
+      if (e.target.classList && e.target.classList.contains('t24')) {
+        const n = normT(e.target.value); if (n) e.target.value = n;
+        updateFormPreview();
+      }
     });
-  });
-  $('nDsave').onclick = async () => {
-    try { const r = await api('saveDrug', { token: ADMIN, drug: { name: $('nDn').value, spec: $('nDs').value, par: $('nDp').value } }); AD.drugs = r.drugs; aDrugs(); toast('已新增'); } catch (e) { toast(e.message, 4000); }
-  };
-}
-function aStaff() {
-  $('aBody').innerHTML = `<div class="card"><h2>新增人員</h2><div class="row"><input id="sId" placeholder="員工編號" style="flex:1;min-width:120px"><input id="sNm" placeholder="姓名" style="flex:1;min-width:120px"><button class="pri" id="sAdd">新增</button></div>
-    <p class="muted">新增後，同仁第一次登入時自己設定 4 位數密碼。忘記密碼請按「重設密碼」。</p>
-    <div class="row"><button id="pCards">🖨 列印人員條碼卡</button><button id="pCtrl">🖨 列印掃描站控制卡</button></div></div>
-    <div class="card"><div class="scroll"><table class="list"><tr><th>員工編號</th><th>姓名</th><th>密碼</th><th>啟用</th><th></th></tr>
-    ${AD.staff.map(s => `<tr><td>${esc(s.empId)}</td><td>${esc(s.name)}</td><td>${s.hasPin ? '已設定' : '<span class="muted">未設定</span>'}</td><td>${s.active}</td>
-      <td><button data-tg="${esc(s.empId)}" style="padding:4px 10px">${s.active === '否' ? '啟用' : '停用'}</button> <button data-rp="${esc(s.empId)}" style="padding:4px 10px">重設密碼</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">尚無人員</td></tr>'}</table></div></div>`;
-  $('pCards').onclick = () => printQrCards(AD.staff.filter(s => s.active !== '否').map(s => ({ text: 'EMP:' + s.empId, t: s.name, s: s.empId + '　掃描站登入卡' })));
-  $('pCtrl').onclick = printControlCards;
-  $('sAdd').onclick = async () => {
-    try { AD = await api('saveStaff', { token: ADMIN, empId: $('sId').value, name: $('sNm').value, from: $('aFrom').value, to: $('aTo').value }); aStaff(); toast('已新增'); } catch (e) { toast(e.message, 4000); }
-  };
-  $('aBody').querySelectorAll('[data-tg]').forEach(b => b.onclick = async () => {
-    const s = AD.staff.find(x => x.empId === b.dataset.tg);
-    try { AD = await api('saveStaff', { token: ADMIN, empId: s.empId, name: s.name, active: s.active === '否' ? '是' : '否', from: $('aFrom').value, to: $('aTo').value }); aStaff(); } catch (e) { toast(e.message, 4000); }
-  });
-  $('aBody').querySelectorAll('[data-rp]').forEach(b => b.onclick = async () => {
-    if (!await confirmBox(`<h2>重設 ${esc(b.dataset.rp)} 的密碼？</h2><p>下次登入時需重新設定。</p>`, '重設')) return;
-    try { await api('resetPin', { token: ADMIN, empId: b.dataset.rp }); await loadAdmin(); toast('已重設'); } catch (e) { toast(e.message, 4000); }
-  });
-}
-function aAudit() {
-  const list = AD.audit.slice().reverse();
-  $('aBody').innerHTML = `<div class="card"><p class="muted">所有作廢、更正、設定變更都會記錄在這裡，無法刪除。</p><div class="scroll"><table class="list"><tr><th>時間</th><th>操作者</th><th>動作</th><th>對象</th><th>內容</th><th>原因</th></tr>
-    ${list.map(a => `<tr><td>${a.time.slice(5, 16)}</td><td>${esc(a.who)}</td><td>${esc(a.action)}</td><td>${esc(a.target)}</td><td>${esc(a.detail)}</td><td>${esc(a.reason)}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">期間內無資料</td></tr>'}</table></div></div>`;
-}
-function aSettings() {
-  const s = AD.settings;
-  $('aBody').innerHTML = `<div class="card">
-    <label>單位名稱（顯示在標題與報表）</label><input id="stUnit" value="${esc(s.unitName)}">
-    <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="stPin" style="width:auto" ${s.requirePin ? 'checked' : ''}> 點班需輸入 4 位數密碼（建議開啟，評鑑佐證較有公信力）</label>
-    <label>效期剩幾個月內提醒</label><input id="stExp" type="number" min="0" max="24" value="${s.expiryWarnMonths}">
-    <label>平板閒置幾分鐘自動登出</label><input id="stIdle" type="number" min="1" max="120" value="${s.idleMinutes}">
-    <label>每日自動備份保留天數</label><input id="stKeep" type="number" min="7" value="${s.backupKeepDays}">
-    <div style="height:12px"></div><button class="pri" id="stSave">儲存設定</button></div>`;
-  $('stSave').onclick = async () => {
-    try { const r = await api('saveSettings', { token: ADMIN, settings: { unitName: $('stUnit').value, requirePin: $('stPin').checked, expiryWarnMonths: $('stExp').value, idleMinutes: $('stIdle').value, backupKeepDays: $('stKeep').value } });
-      AD.settings = r.settings; BOOT.settings = { ...BOOT.settings, ...r.settings }; applyBoot(); toast('已儲存'); } catch (e) { toast(e.message, 4000); }
-  };
-}
+    const toMin = t => { const p = String(t).split(':'); return (+p[0]) * 60 + (+p[1]); };
+    const fmtNum = n => String(Math.round(n * 100) / 100);
+    function adjustText(list) {
+      return (list || []).map(a => {
+        const h = (toMin(a.to) - toMin(a.from)) / 60;
+        return a.from.replace(':', '') + '-' + a.to.replace(':', '') + ' ' + (a.sign < 0 ? '-' : '+') + fmtNum(h);
+      }).join('\n');
+    }
+    function reasonText(r) {
+      let s = r.chartNo || '';
+      if (r.patient) s += (s ? ' ' : '') + r.patient;
+      if (r.reason) s += (s ? '/' : '') + r.reason;
+      return s;
+    }
+    function ymd(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+    function parseYmd(s) { const p = s.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+    function slashDate(s) { return s ? s.replace(/-/g, '/') : ''; }
+    function shortDate(s) { const d = parseYmd(s); return (d.getMonth() + 1) + '/' + d.getDate() + '（' + WEEK[d.getDay()] + '）'; }
 
-/* ===== 列印與匯出 ===== */
-function printReport() {
-  const { drugs, rows } = dailyRows(!!window._onlyAct);
-  const unit = esc(AD.settings.unitName), period = `${$('aFrom').value} ～ ${$('aTo').value}`;
-  const dn = drugs.map(d => esc(short(d.name)));
-  const moves = AD.moves.filter(m => m.type === '使用' || m.type === '補入').sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-  $('printArea').innerHTML = `
-    <h1>${unit} 常備藥點班紀錄表</h1><div class="sub">期間：${period}　　列印時間：${new Date().toLocaleString('zh-TW', { hour12: false })}</div>
-    <table><tr><th rowspan="2">日期</th><th colspan="${drugs.length + 2}">上班點班</th><th colspan="2">當日異動（支）</th><th colspan="${drugs.length + 2}">下班核算</th><th rowspan="2">醫囑確認</th><th rowspan="2">結果／差異說明</th></tr>
-      <tr><th>時間</th><th>點班人</th>${dn.map(n => `<th>${n}</th>`).join('')}<th>使用</th><th>補入</th><th>時間</th><th>核算人</th>${dn.map(n => `<th>${n}</th>`).join('')}</tr>
-      <tr><td>常備數</td><td></td><td></td>${drugs.map(d => `<td>${d.par}</td>`).join('')}<td></td><td></td><td></td><td></td>${drugs.map(d => `<td>${d.par}</td>`).join('')}<td></td><td></td></tr>
-      ${rows.map(r => `<tr><td>${r.date.slice(5)}</td><td>${r.on ? r.on.at : '—'}</td><td>${r.on ? esc(r.on.by) : ''}</td>${(r.on ? r.on.vals : drugs.map(() => '')).map(v => `<td>${v}</td>`).join('')}
-        <td>${r.use.reduce((a, b) => a + b, 0) || ''}</td><td>${r.ref.reduce((a, b) => a + b, 0) || ''}</td>
-        <td>${r.off ? r.off.at : '—'}</td><td>${r.off ? esc(r.off.by) : ''}</td>${(r.off ? r.off.vals : drugs.map(() => '')).map(v => `<td>${v}</td>`).join('')}
-        <td>${r.order}</td><td class="l">${r.notes.length ? '<span class="red">' + r.notes.map(esc).join('<br>') + '</span>' : (r.on || r.off ? '相符' : '')}</td></tr>`).join('')}
-    </table>
-    <div class="sign"><span>※ 點班人與核算人皆以個人員工編號＋密碼登入系統登錄；作廢與更正均保留紀錄。</span><span>護理長：＿＿＿＿＿＿＿＿</span></div>
-    <h2>目前庫存與效期（列印當下）</h2>
-    <table><tr><th>藥品</th><th>規格</th><th>常備數</th><th>目前應有數</th><th>最近效期</th><th>最近點班</th></tr>
-      ${AD.status.drugs.map(d => `<tr><td class="l">${esc(d.name)}</td><td>${esc(d.spec)}</td><td>${d.par}</td><td>${d.expected}</td><td>${esc(d.lastExpiry || '—')}</td><td>${esc((d.lastCountAt || '').slice(0, 16))} ${esc(d.lastCountKind)} ${esc(d.lastCountBy)}</td></tr>`).join('')}
-    </table>
-    <h2 class="pb">用藥與補藥明細</h2>
-    <table><tr><th>日期</th><th>時間</th><th>類別</th><th>病歷號</th><th>藥品</th><th>支數</th><th>輸入方式</th><th>登記人</th><th>醫囑確認人</th><th>狀態／備註</th></tr>
-      ${moves.map(m => `<tr><td>${m.date.slice(5)}</td><td>${m.createdAt.slice(11, 16)}</td><td>${m.type}</td><td>${esc(m.mrn || '—')}</td><td class="l">${esc(m.drugName)}</td><td>${m.qty}</td><td>${m.method}</td><td>${esc(m.name)}</td><td>${esc(m.orderBy)}</td><td class="l">${m.status === '作廢' ? '<span class="red">作廢</span> ' : ''}${esc(m.note)}</td></tr>`).join('') || '<tr><td colspan="10">期間內無用藥紀錄</td></tr>'}
-    </table>
-    ${AD.audit.length ? `<h2>作廢／修改紀錄</h2><table><tr><th>時間</th><th>操作者</th><th>動作</th><th>對象</th><th>內容</th><th>原因</th></tr>${AD.audit.map(a => `<tr><td>${a.time.slice(5, 16)}</td><td>${esc(a.who)}</td><td>${esc(a.action)}</td><td>${esc(a.target)}</td><td class="l">${esc(a.detail)}</td><td class="l">${esc(a.reason)}</td></tr>`).join('')}</table>` : ''}`;
-  window.print();
-}
-async function exportXlsx() {
-  try { await loadScript('https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js'); } catch (e) { toast('Excel 元件載入失敗，請檢查網路'); return; }
-  const { drugs, rows } = dailyRows(!!window._onlyAct);
-  const dn = drugs.map(d => short(d.name));
-  const a1 = [['日期', '上班點班時間', '點班人', ...dn.map(n => '點班-' + n), '使用支數', '補入支數', '下班核算時間', '核算人', ...dn.map(n => '核算-' + n), '醫囑確認', '差異說明']]
-    .concat(rows.map(r => [r.date, r.on ? r.on.at : '', r.on ? r.on.by : '', ...(r.on ? r.on.vals : dn.map(() => '')), r.use.reduce((a, b) => a + b, 0), r.ref.reduce((a, b) => a + b, 0),
-      r.off ? r.off.at : '', r.off ? r.off.by : '', ...(r.off ? r.off.vals : dn.map(() => '')), r.order, r.notes.join('；')]));
-  const a2 = [['建立時間', '日期', '類別', '病歷號', '藥品', '支數', '輸入方式', '員工編號', '登記人', '醫囑確認', '確認人', '確認時間', '狀態', '備註']]
-    .concat(AD.moves.map(m => [m.createdAt, m.date, m.type, m.mrn, m.drugName, +m.qty, m.method, m.empId, m.name, m.orderOk, m.orderBy, m.orderAt, m.status, m.note]));
-  const a3 = [['建立時間', '類別', '員工編號', '姓名', '藥品', '常備數', '應有數', '實點數', '差異', '最近效期', '差異說明', '狀態']]
-    .concat(AD.counts.map(c => [c.createdAt, c.kind, c.empId, c.name, c.drugName, +c.par, +c.expected, +c.actual, +c.diff, c.expiry, c.note, c.status]));
-  const a4 = [['時間', '操作者', '動作', '對象', '紀錄ID', '內容', '原因']].concat(AD.audit.map(a => [a.time, a.who, a.action, a.target, a.id, a.detail, a.reason]));
-  const wb = XLSX.utils.book_new();
-  [[a1, '每日總表'], [a2, '用藥補藥明細'], [a3, '點班明細'], [a4, '修改紀錄']].forEach(([a, n]) => XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(a), n));
-  XLSX.writeFile(wb, `常備藥點班紀錄_${$('aFrom').value}_${$('aTo').value}.xlsx`);
-}
+    /** 依「每月 N 號開始」算出某一天所在的統計期間 */
+    function periodOf(dateStr, offset = 0) {
+      const sd = Number(settings.periodStartDay) || 21;
+      const d = parseYmd(dateStr);
+      let y = d.getFullYear(), m = d.getMonth();
+      if (d.getDate() < sd) m -= 1;
+      m += offset;
+      const from = new Date(y, m, sd);
+      const to = new Date(y, m + 1, sd - 1);
+      return { from: ymd(from), to: ymd(to), label: periodLabel(to) };
+    }
+    function setNow(s) { if (s) serverNow = String(s).slice(0, 16); }
+    function nowStr() { return serverNow || (ymd(new Date()) + ' ' + new Date().toTimeString().slice(0, 5)); }
+    function deadlineOf(p) {
+      const d = parseYmd(p.to); d.setDate(d.getDate() + (Number(settings.lockDays) || 0));
+      return ymd(d) + ' ' + (settings.lockTime || '23:55');
+    }
+    function isLocked(p) { return nowStr() >= deadlineOf(p); }
+    function closingPeriod() {
+      const cur = periodOf(nowStr().slice(0, 10)), prev = periodOf(cur.from, -1);
+      return isLocked(prev) ? cur : prev;
+    }
+    function fmtDl(dl) { const d = parseYmd(dl.slice(0, 10)); return (d.getMonth() + 1) + '/' + d.getDate() + '（' + WEEK[d.getDay()] + '）' + dl.slice(11); }
+    function periodLabel(toDate) {
+      return (toDate.getFullYear() - 1911) + '年' + (toDate.getMonth() + 1) + '月';
+    }
 
-/* ===== QR 卡片列印 ===== */
-async function printQrCards(list, extraCls) {
-  try { await loadScript('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js'); } catch (e) { toast('QR 元件載入失敗，請檢查網路'); return; }
-  const svg = t => { const q = qrcode(0, 'M'); q.addData(t); q.make(); return q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); };
-  $('printArea').innerHTML = `<div class="cards">${list.map(c => `<div class="qc ${c.cls || ''}">${svg(c.text)}<div class="t">${esc(c.t)}</div><div class="s">${esc(c.s || '')}</div></div>`).join('')}</div>`;
-  window.print();
-}
-function printControlCards() {
-  const set = [
-    { text: 'CMD:DONE', t: '✔ 完成登記', s: '送出目前病人的用藥', cls: 'done' },
-    { text: 'CMD:UNDO', t: '↩ 取消上一支', s: '掃錯藥時使用', cls: 'undo' },
-    { text: 'CMD:CLEAR', t: '✖ 清除本病人', s: '整位病人重新掃描', cls: 'clear' }
-  ];
-  printQrCards([...set, ...set]);
-}
+    function unitIndex(u) { const i = units.indexOf(u); return i < 0 ? 999 : i; }
+    function sortRecs(list, mode) {
+      if (mode === 'date') return list.slice().sort((a, b) =>
+        a.date.localeCompare(b.date) ||
+        unitIndex(a.unit) - unitIndex(b.unit) ||
+        (Number(a.empId) || 0) - (Number(b.empId) || 0) ||
+        a.start.localeCompare(b.start));
+      return list.slice().sort((a, b) =>
+        unitIndex(a.unit) - unitIndex(b.unit) ||
+        String(a.unit).localeCompare(String(b.unit)) ||
+        (Number(a.empId) || 0) - (Number(b.empId) || 0) ||
+        String(a.empId).localeCompare(String(b.empId)) ||
+        a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
+    }
+    function summarize(list) {
+      const map = new Map();
+      sortRecs(list).forEach(r => {
+        const k = r.unit + '|' + r.empId + '|' + r.name + '|' + (r.empType || '');
+        if (!map.has(k)) map.set(k, { unit: r.unit, empId: r.empId, name: r.name, empType: r.empType || '', days: new Set(), count: 0, minutes: 0, adj: 0 });
+        const s = map.get(k);
+        s.days.add(r.date); s.count++; s.minutes += Number(r.minutes) || 0;
+        (r.adjust || []).forEach(a => s.adj += a.sign * (toMin(a.to) - toMin(a.from)) / 60);
+      });
+      return Array.from(map.values()).map(s => Object.assign(s, { days: s.days.size }));
+    }
+    const fmtAdj = n => n === 0 ? '' : (n > 0 ? '+' : '') + fmtNum(n);
 
-/* ===== 檢查室掃描站（免手持） ===== */
-const SS = { on: false, staff: null, mrn: '', items: {}, undo: [], last: { code: '', at: 0 }, cam: true, stream: null, timer: null, zx: null, facing: 'environment', keybuf: '', keyAt: 0, done: 0, busy: false, autoT: null, saved: 0 };
-const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
-let AC = null;
-function beep(ok) {
-  try {
-    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
-    const tones = ok === 'done' ? [880, 1175] : ok ? [1046] : [330, 247];
-    tones.forEach((f, i) => { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = f; o.type = ok ? 'sine' : 'square';
-      g.gain.setValueAtTime(0.25, AC.currentTime + i * 0.16); g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + i * 0.16 + 0.14);
-      o.connect(g); g.connect(AC.destination); o.start(AC.currentTime + i * 0.16); o.stop(AC.currentTime + i * 0.16 + 0.15); });
-  } catch (e) {}
-  buzz();
-}
-function say(t) {
-  if (!$('stVoice').checked || !('speechSynthesis' in window)) return;
-  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'zh-TW'; u.rate = 1.1; speechSynthesis.speak(u); } catch (e) {}
-}
-function stMsg(t, cls) { const m = $('stMsg'); m.textContent = t; m.className = cls || ''; }
-function stRender() {
-  $('stRoom').textContent = LS.get('stRoom', '（未設定檢查室）');
-  $('stStaff').textContent = SS.staff ? SS.staff.empId + ' ' + SS.staff.name : '尚未登入';
-  $('stCount').textContent = SS.done + ' 位病人';
-  $('stPt').textContent = SS.mrn ? '病歷號 ' + SS.mrn : '— 請掃描病人標籤 —';
-  const drugs = (SS.drugs || BOOT.drugs);
-  const keys = Object.keys(SS.items).filter(k => SS.items[k] > 0);
-  $('stItems').innerHTML = keys.length ? keys.map(k => { const d = drugs.find(x => x.code === k); return `<div class="it"><span>${esc(d ? d.name : k)}</span><b>× ${SS.items[k]}</b></div>`; }).join('')
-    : (SS.mrn ? '<p class="muted" style="font-size:20px">請掃描使用的安瓿條碼</p>' : '');
-  $('stCamBtn').textContent = SS.cam ? '📷 相機：開' : '📷 相機：關';
-  $('stVideo').style.display = SS.cam ? '' : 'none';
-}
-async function openStation() {
-  SS.on = true; SS.mrn = ''; SS.items = {}; SS.undo = []; SS.cam = LS.get('stCam', '1') === '1'; SS.facing = LS.get('stFacing', 'environment');
-  if (ME) { SS.staff = ME; }
-  show('vStation'); $('logoutBtn').classList.add('hide'); $('who').textContent = '掃描站';
-  stMsg(SS.staff ? '請掃描病人標籤' : '請掃描您的員工條碼卡');
-  try { SS.drugs = (await api('boot')).drugs; } catch (e) {}
-  stRender(); if (SS.cam) stCamStart();
-  try { if (navigator.wakeLock) SS.wake = await navigator.wakeLock.request('screen'); } catch (e) {}
-}
-async function closeStation() {
-  if (SS.mrn && Object.keys(SS.items).some(k => SS.items[k] > 0)) {
-    if (!await confirmBox('<h2>目前病人尚未送出</h2><p>要先送出再結束嗎？</p>', '送出並結束')) return;
-    if (!await stSubmit()) return;
-  }
-  stCamStop(); SS.on = false; SS.staff = null; try { SS.wake && SS.wake.release(); } catch (e) {}
-  logout();
-}
-async function stCamStart() {
-  stCamStop();
-  try {
-    SS.stream = await navigator.mediaDevices.getUserMedia({ video: { ...CAM_OPTS, facingMode: SS.facing }, audio: false });
-    const v = $('stVideo'); v.srcObject = SS.stream; await v.play();
-    const det = await getDetector(); const cv = document.createElement('canvas'); let n = 0;
-    const tick = async () => { if (!SS.stream) return; try { const src = (n++ % 2) ? cropFrame(v, cv) : v; const r = src ? await det.detect(src) : []; if (r && r.length) stHandle(r[0].rawValue, 'cam'); } catch (e) {} SS.timer = setTimeout(tick, 80); };
-    tick();
-  } catch (e) { stMsg('相機無法開啟，可改用掃描器（' + e.message + '）', 'warn'); }
-}
-function stCamStop() {
-  clearTimeout(SS.timer); try { SS.zx && SS.zx.reset(); } catch (e) {} SS.zx = null;
-  if (SS.stream) SS.stream.getTracks().forEach(t => t.stop()); SS.stream = null; $('stVideo').srcObject = null;
-}
-/* 掃描器（鍵盤式）輸入：快速輸入字元＋Enter */
-document.addEventListener('keydown', e => {
-  if (!SS.on || !$('modal').classList.contains('hide')) return;
-  const now = Date.now();
-  if (now - SS.keyAt > 300) SS.keybuf = '';
-  SS.keyAt = now;
-  if (e.key === 'Enter') { const v = SS.keybuf.trim(); SS.keybuf = ''; if (v) { e.preventDefault(); stHandle(v, 'key'); } return; }
-  if (e.key.length === 1) { SS.keybuf += e.key; e.preventDefault(); }
-});
-function classify(raw) {
-  const v = String(raw).trim();
-  if (/^CMD:/i.test(v)) return { kind: 'cmd', v: v.slice(4).split('#')[0].toUpperCase() };
-  if (/^EMP:/i.test(v)) return { kind: 'emp', v: v.slice(4).trim().toUpperCase() };
-  if (/^ROOM:/i.test(v)) return { kind: 'room', v: v.slice(5).trim().slice(0, 20) };
-  const d = (SS.drugs || BOOT.drugs).find(x => (x.barcodes || []).includes(v));
-  if (d) return { kind: 'drug', d };
-  if (/^[Tt]\d{3,6}$/.test(v)) return { kind: 'emp', v: v.toUpperCase() };
-  const m = v.match(/^(\d{5,9})(\D.*)?$/);
-  if (m) return { kind: 'pt', v: m[1] };
-  return { kind: 'unknown', v };
-}
-async function stHandle(raw, src) {
-  const now = Date.now();
-  const gap = src === 'cam' ? 1600 : 400;
-  if (raw === SS.last.code && now - SS.last.at < gap) return;
-  SS.last = { code: raw, at: now };
-  if (SS.busy) return;
-  lastActive = now;
-  const c = classify(raw);
-  if (c.kind === 'emp') return stLogin(c.v);
-  if (c.kind === 'room') {
-    if (SS.mrn && Object.keys(SS.items).some(k => SS.items[k] > 0)) { if (!await stSubmit()) return; }
-    LS.set('stRoom', c.v); beep(true); stMsg('本掃描站設定為：' + c.v, 'ok'); say(c.v); stRender(); return;
-  }
-  if (!SS.staff) { beep(false); stMsg('請先掃描您的員工條碼卡', 'bad'); say('請先掃員工卡'); return; }
-  if (c.kind === 'cmd') {
-    if (c.v === 'DONE') return stSubmit();
-    if (c.v === 'UNDO') { const k = SS.undo.pop(); if (!k) { beep(false); stMsg('沒有可以取消的藥品', 'warn'); return; }
-      SS.items[k]--; stArm(); beep(true); const d = SS.drugs.find(x => x.code === k); stMsg('已取消 ' + short(d.name) + ' 一支', 'warn'); say('取消一支'); stRender(); return; }
-    if (c.v === 'CLEAR') { clearTimeout(SS.autoT); SS.mrn = ''; SS.items = {}; SS.undo = []; beep(true); stMsg('已清除，請重新掃描病人標籤', 'warn'); say('已清除'); stRender(); return; }
-  }
-  if (c.kind === 'pt') {
-    if (c.v === SS.mrn) { stMsg('病歷號 ' + c.v + '（同一位病人）'); return; }
-    if (SS.mrn && Object.keys(SS.items).some(k => SS.items[k] > 0)) { if (!await stSubmit()) return; }
-    SS.mrn = c.v; SS.items = {}; SS.undo = []; beep(true); stMsg('病人已掃描，請掃安瓿', 'ok'); say('病人已掃描'); stRender(); return;
-  }
-  if (c.kind === 'drug') {
-    if (!SS.mrn) { beep(false); stMsg('請先掃描病人標籤', 'bad'); say('請先掃病人'); return; }
-    SS.items[c.d.code] = (SS.items[c.d.code] || 0) + 1; SS.undo.push(c.d.code);
-    beep(true); stMsg(short(c.d.name) + ' 第 ' + SS.items[c.d.code] + ' 支（30 秒後自動存檔）', 'ok'); say(short(c.d.name) + ' ' + SS.items[c.d.code]); stRender(); stArm(); return;
-  }
-  beep(false); stMsg('無法辨識的條碼：' + c.v + '（未綁定的藥品請通知護理長）', 'bad'); say('無法辨識');
-}
-async function stLogin(empId) {
-  if (SS.mrn && Object.keys(SS.items).some(k => SS.items[k] > 0)) { if (!await stSubmit()) return; }
-  SS.busy = true; stMsg('登入中…');
-  try {
-    const data = { empId };
-    if (BOOT.settings.requirePin) { SS.busy = false; const pin = await promptBox('<h2>請輸入點班密碼</h2><p class="muted">' + esc(empId) + '</p>', '4 位數密碼'); if (!pin) { stMsg('已取消登入', 'warn'); return; } data.pin = pin; SS.busy = true; }
-    const r = await api('login', data);
-    if (r.needSetPin) throw new Error('請先在一般登入畫面設定密碼');
-    SS.staff = r; ME = r; beep('done'); stMsg(r.name + ' 已登入，請掃描病人標籤', 'ok'); say(r.name + ' 已登入');
-  } catch (e) { beep(false); stMsg('登入失敗：' + e.message, 'bad'); }
-  finally { SS.busy = false; stRender(); }
-}
-function stArm() { clearTimeout(SS.autoT); SS.autoT = setTimeout(() => { if (SS.on && SS.mrn && Object.keys(SS.items).some(k => SS.items[k] > 0)) stSubmit(true); }, 30000); }
-async function stSubmit(keep) {
-  clearTimeout(SS.autoT);
-  const items = Object.keys(SS.items).filter(k => SS.items[k] > 0).map(k => ({ code: k, qty: SS.items[k], method: '掃描' }));
-  if (!SS.mrn) { beep(false); stMsg('目前沒有病人', 'warn'); return false; }
-  if (!items.length) { if (keep) return true; SS.mrn = ''; SS.undo = []; stMsg(SS.lastMrn === SS.mrn ? '已完成此病人' : '此病人未使用藥品，已清除', SS.lastMrn === SS.mrn ? 'ok' : 'warn'); stRender(); return true; }
-  SS.busy = true; stMsg('送出中…');
-  const room = LS.get('stRoom', '');
-  try {
-    await api('addUse', { token: SS.staff.token, mrn: SS.mrn, items, note: room ? '掃描站：' + room : '掃描站' });
-    const n = items.reduce((a, b) => a + b.qty, 0);
-    if (SS.lastMrn !== SS.mrn) SS.done++; SS.lastMrn = SS.mrn;
-    SS.saved += n; beep('done');
-    if (keep) { stMsg('✔ 已自動存檔 ' + n + ' 支｜仍為病歷號 ' + SS.mrn + '，追加用藥可直接掃', 'ok'); say('已存檔'); SS.items = {}; SS.undo = []; }
-    else { stMsg('✔ 病歷號 ' + SS.mrn + ' 已登記 ' + n + ' 支', 'ok'); say('已登記'); SS.mrn = ''; SS.items = {}; SS.undo = []; }
-    return true;
-  } catch (e) {
-    beep(false); stMsg('送出失敗：' + e.message + '（資料仍保留，請再掃一次完成卡）', 'bad'); say('送出失敗');
-    if (/登入已逾時/.test(e.message)) { SS.staff = null; SS.on = true; show('vStation'); }
-    return false;
-  } finally { SS.busy = false; stRender(); }
-}
+    function fillSelect(sel, items, placeholder) {
+      sel.innerHTML = (placeholder ? `<option value="">${esc(placeholder)}</option>` : '') +
+        items.map(i => `<option value="${esc(i.value)}">${esc(i.text)}</option>`).join('');
+    }
+    function fillShiftSelect() {
+      fillSelect($('rfShift'), shifts.map(s => ({ value: s.code, text: s.name ? `${s.code}（${s.name}）` : (s.hours ? `${s.code}（${s.hours} 小時）` : s.code) })), '請選擇班別');
+    }
+    function fillUnitSelect(sel, placeholder) {
+      fillSelect(sel, units.map(u => ({ value: u, text: u })), placeholder);
+    }
 
-/* ===== 啟動 ===== */
-function applyBoot() {
-  $('title').textContent = (BOOT.settings.unitName || '') + ' 常備藥點班';
-  document.title = $('title').textContent;
-  $('pinWrap').classList.toggle('hide', !BOOT.settings.requirePin);
-}
-async function boot() {
-  try { BOOT = await api('boot'); applyBoot(); }
-  catch (e) { $('loginErr').textContent = '無法連線到系統：' + e.message; }
-  if (location.hash === '#admin') { show('vAdminLogin'); return; }
-  if (new URLSearchParams(location.search).get('mode') === 'station' && BOOT) { openStation(); return; }
-  let saved = null; try { saved = JSON.parse(sessionStorage.getItem('me') || 'null'); } catch (e) {}
-  if (saved && BOOT) {
-    ME = saved;
-    try { await refresh(); renderHome(); show('vHome'); goParam(); return; } catch (e) { ME = null; }
-  }
-  show('vLogin');
-  if (new URLSearchParams(location.search).get('go')) $('loginErr').textContent = '';
-  setTimeout(() => $('empId').focus(), 100);
-}
-$('loginBtn').onclick = doLogin;
-['empId', 'pin', 'newPin2'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); }));
-$('logoutBtn').onclick = logout;
-$('homeBtn').onclick = async () => { try { await refresh(); } catch (e) {} renderHome(); show('vHome'); };
-$('countSubmit').onclick = submitCount;
-$('checkAll').onclick = () => $('orderList').querySelectorAll('[data-oid]').forEach(x => x.checked = true);
-$('scanPt').onclick = async () => {
-  const v = await Scanner.open('掃描病人 QR code');
-  if (v && setMrn(v) && !Object.keys(useItems).some(k => useItems[k].qty > 0)) setTimeout(scanDrugLoop, 400);
-};
-$('mrnInput').addEventListener('change', e => { if (e.target.value.trim()) setMrn(e.target.value); });
-$('scanDrug').onclick = scanDrugLoop;
-$('useSubmit').onclick = submitUse;
-$('refillSubmit').onclick = submitRefill;
-$('toStation').onclick = () => openStation();
-$('stExit').onclick = closeStation;
-$('stBtnDone').onclick = () => stHandle('CMD:DONE#' + Date.now(), 'btn');
-$('stBtnUndo').onclick = () => stHandle('CMD:UNDO#' + Date.now(), 'btn');
-$('stBtnClear').onclick = () => stHandle('CMD:CLEAR#' + Date.now(), 'btn');
-$('stCamBtn').onclick = () => { SS.cam = !SS.cam; LS.set('stCam', SS.cam ? '1' : '0'); SS.cam ? stCamStart() : stCamStop(); stRender(); };
-$('stFlip').onclick = () => { SS.facing = SS.facing === 'environment' ? 'user' : 'environment'; LS.set('stFacing', SS.facing); if (SS.cam) stCamStart(); };
-const ROOMS = ['檢查室 1', '檢查室 2', '檢查室 3', '檢查室 4', '檢查室 5', '檢查室 6', 'ERCP', 'EUS'];
-$('stRoomBtn').onclick = () => {
-  $('modalBody').innerHTML = `<h2>這台掃描站在哪一間？</h2><p class="muted">會記錄在每筆用藥的備註。也可以直接掃「檢查室卡」切換。</p>
-    <div class="grid" style="grid-template-columns:repeat(2,1fr)">${ROOMS.map(r => `<button class="${LS.get('stRoom', '') === r ? 'pri' : ''}" data-room="${r}" style="padding:16px;font-size:18px">${r}</button>`).join('')}</div>
-    <div class="row" style="margin-top:14px"><button id="mNo" style="flex:1">取消</button></div>`;
-  $('modal').classList.remove('hide');
-  $('modalBody').querySelectorAll('[data-room]').forEach(b => b.onclick = () => { LS.set('stRoom', b.dataset.room); $('modal').classList.add('hide'); stRender(); });
-  $('mNo').onclick = () => $('modal').classList.add('hide');
-};
-$('stVoice').checked = LS.get('stVoice', '1') === '1';
-$('stVoice').onchange = () => LS.set('stVoice', $('stVoice').checked ? '1' : '0');
-$('toAdmin').onclick = e => { e.preventDefault(); show('vAdminLogin'); };
-$('backStaff').onclick = e => { e.preventDefault(); show('vLogin'); };
-$('adminLoginBtn').onclick = adminLogin;
-$('adminPw').addEventListener('keydown', e => { if (e.key === 'Enter') adminLogin(); });
-$('aLoad').onclick = async () => { try { await loadAdmin(); } catch (e) { toast(e.message, 4000); } };
-['click', 'touchstart', 'keydown'].forEach(ev => document.addEventListener(ev, () => { lastActive = Date.now(); }, { passive: true }));
-setInterval(() => {
-  if (!(ME || ADMIN) || !BOOT || SS.on) return;
-  if (Date.now() - lastActive > (BOOT.settings.idleMinutes || 10) * 60000) { logout(); toast('閒置過久，已自動登出', 4000); }
-}, 15000);
-boot();
-</script>
+    /* ---------------- 啟動 ---------------- */
+    function showFatal(title, msg) {
+      $('loading').innerHTML = `<div style="padding:24px;text-align:center"><h2 style="color:var(--danger)">${esc(title)}</h2><p>${esc(msg)}</p><button onclick="location.reload()">重新整理</button></div>`;
+      $('loading').classList.remove('hidden');
+    }
+
+    (async function boot() {
+      try {
+        if (ADMIN_ONLY) { await enterAdmin(); return; }
+        if (LIFF_ID) {
+          $('loadingText').textContent = '正在使用 LINE 登入...';
+          await liff.init({ liffId: LIFF_ID });
+          if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
+          idToken = liff.getIDToken();
+        }
+        $('loadingText').textContent = '正在載入資料...';
+        const d = await api('init');
+        lineName = d.me.lineName; shifts = d.shifts; units = d.units; settings = d.settings; setNow(d.now);
+        profile = d.profile; myRecords = d.records;
+        $('meChip').textContent = lineName || '未登入 LINE';
+        fillShiftSelect();
+        renderStaff();
+        $('staffView').classList.remove('hidden');
+        $('loading').classList.add('hidden');
+        if (!profile) openProfile(true);
+        else if (!profile.empType) openProfile(true, '系統新增「身分」欄位，請補選正式或兼職後儲存。');
+      } catch (err) {
+        showFatal('無法連線加班登記系統', err.message);
+      }
+    })();
+
+    /* ---------------- 一般人員畫面 ---------------- */
+    function renderStaff() {
+      $('profileText').innerHTML = profile
+        ? `<b>${esc(profile.name)}</b>　${esc(profile.unit)}｜員工代號 ${esc(profile.empId)}｜${profile.empType ? esc(profile.empType) : '<span class="err">未選身分</span>'}`
+        : '<span class="err">尚未填寫個人資料</span>';
+      const cp = closingPeriod(), cdl = deadlineOf(cp);
+      $('deadlineCard').innerHTML = `⏰ 本期 <b>${cp.label}</b>（${slashDate(cp.from).slice(5)}～${slashDate(cp.to).slice(5)}）
+        將於 <b class="err">${fmtDl(cdl)}</b> 截止，截止後就不能再新增或修改。`;
+      const box = $('myList');
+      if (!myRecords.length) { box.innerHTML = '<div class="empty">還沒有加班紀錄</div>'; return; }
+      const groups = new Map();
+      myRecords.slice().sort((a, b) => (b.date + b.start).localeCompare(a.date + a.start)).forEach(r => {
+        const p = periodOf(r.date);
+        if (!groups.has(p.from)) groups.set(p.from, { p, list: [] });
+        groups.get(p.from).list.push(r);
+      });
+      box.innerHTML = Array.from(groups.values()).map(({ p, list }) => {
+        const mins = list.reduce((s, r) => s + (Number(r.minutes) || 0), 0);
+        const days = new Set(list.map(r => r.date)).size;
+        const locked = isLocked(p);
+        return `<div class="period-h"><h3>${p.label}　<span>${slashDate(p.from).slice(5)}～${slashDate(p.to).slice(5)}</span></h3>
+          <span>${days} 天・共 ${mins} 分鐘</span></div>` +
+          (locked ? `<div class="hint" style="margin:-4px 4px 8px">🔒 已於 ${fmtDl(deadlineOf(p))} 截止，需要更正請找管理者</div>` : '') +
+          list.map(r => `<div class="rec">
+            <div class="top"><span class="d">${shortDate(r.date)}　${esc(r.start)}–${esc(r.end)}</span><span class="m">${r.minutes} 分</span></div>
+            <div class="s">班別 ${esc(r.shiftCode)}・${esc(reasonText(r))}${r.adjustText ? '\n加補：' + esc(r.adjustText).replace(/\n/g, '、') : ''}</div>
+            <div class="acts">${locked ? '<span class="hint">🔒 已截止</span>' : `<button class="ghost" data-edit="${esc(r.id)}">修改</button>`}</div>
+          </div>`).join('');
+      }).join('');
+    }
+    $('myList').addEventListener('click', e => {
+      const id = e.target.dataset.edit;
+      if (id && !needRelogin()) openRecord('staff', myRecords.find(r => r.id === id));
+    });
+    $('newRecBtn').addEventListener('click', () => {
+      if (!profile) return openProfile(true);
+      if (!profile.empType) return openProfile(true, '請先補選身分（正式／兼職）。');
+      if (needRelogin()) return;
+      openRecord('staff', null);
+    });
+    $('editProfileBtn').addEventListener('click', () => openProfile(false));
+    $('toAdminBtn').addEventListener('click', enterAdmin);
+
+    function openProfile(firstTime, note) {
+      fillUnitSelect($('pfUnit'), '請選擇單位');
+      $('pfUnit').value = profile ? profile.unit : '';
+      $('pfEmp').value = profile ? profile.empId : '';
+      $('pfName').value = profile ? profile.name : '';
+      $('pfType').value = profile ? (profile.empType || '') : '';
+      $('pfErr').textContent = note || '';
+      $('pfCancel').classList.toggle('hidden', !!firstTime && (!profile || !profile.empType));
+      $('profileModal').classList.remove('hidden');
+    }
+    $('pfCancel').addEventListener('click', () => $('profileModal').classList.add('hidden'));
+    $('pfSave').addEventListener('click', async () => {
+      const p = { unit: $('pfUnit').value, empId: $('pfEmp').value.trim(), name: $('pfName').value.trim(), empType: $('pfType').value };
+      if (!p.unit || !p.empId || !p.name || !p.empType) { $('pfErr').textContent = '四個欄位都要填'; return; }
+      $('pfSave').disabled = true;
+      try {
+        const d = await api('saveProfile', { profile: p });
+        profile = d.profile;
+        if (d.records) myRecords = d.records;
+        $('profileModal').classList.add('hidden');
+        renderStaff();
+        toast('個人資料已儲存');
+      } catch (err) { $('pfErr').textContent = err.message; }
+      $('pfSave').disabled = false;
+    });
+
+    /* ---------------- 加班紀錄表單 ---------------- */
+    function openRecord(mode, rec) {
+      editing = { mode, rec };
+      $('recTitle').textContent = rec ? '修改加班紀錄' : (mode === 'admin' ? '代填加班紀錄' : '新增加班紀錄');
+      $('recWhoCard').classList.toggle('hidden', mode !== 'admin');
+      if (mode === 'admin') {
+        fillUnitSelect($('rfUnit'), '請選擇');
+        $('rfUnit').value = rec ? rec.unit : '';
+        $('rfEmp').value = rec ? rec.empId : '';
+        $('rfName').value = rec ? rec.name : '';
+        $('rfType').value = rec ? (rec.empType || '') : '';
+      }
+      $('rfDate').value = rec ? rec.date : ymd(new Date());
+      $('rfShift').value = rec ? rec.shiftCode : (lastShift() || '');
+      $('rfStart').value = rec ? rec.start : '';
+      $('rfEnd').value = rec ? rec.end : '';
+      $('rfChart').value = rec ? rec.chartNo : '';
+      setKind(rec ? (rec.chartNo ? 'patient' : 'other') : '');
+      $('rfPatient').value = rec ? rec.patient : '';
+      $('rfReason').value = rec ? rec.reason : '';
+      $('adjList').innerHTML = '';
+      (rec ? rec.adjust || [] : []).forEach(addAdjRow);
+      $('rfErr').textContent = '';
+      $('rfDelete').classList.toggle('hidden', !rec);
+      updateFormPreview();
+      $('recModal').classList.remove('hidden');
+      $('recModal').querySelector('.sheet').scrollTop = 0;
+    }
+    function lastShift() {
+      const r = myRecords.slice().sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
+      return r && shifts.some(s => s.code === r.shiftCode) ? r.shiftCode : '';
+    }
+    function closeRecord() { $('recModal').classList.add('hidden'); editing = null; }
+    $('recClose').addEventListener('click', closeRecord);
+
+    function addAdjRow(a) {
+      const div = document.createElement('div');
+      div.className = 'adj-row';
+      div.innerHTML = `<div class="t"><input class="t24 aF" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="例：1200"><span>～</span><input class="t24 aT" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="例：1230"></div>
+        <div class="o"><select class="aS"><option value="1">＋ 加（多上的時間）</option><option value="-1">－ 減（少上的時間）</option></select>
+        <button type="button" class="aX danger">移除</button></div><div class="aR hint"></div>`;
+      if (a) { div.querySelector('.aF').value = a.from; div.querySelector('.aT').value = a.to; div.querySelector('.aS').value = String(a.sign < 0 ? -1 : 1); }
+      $('adjList').appendChild(div);
+    }
+    $('adjAdd').addEventListener('click', () => { addAdjRow(null); updateFormPreview(); });
+    $('adjList').addEventListener('click', e => { if (e.target.classList.contains('aX')) { e.target.parentElement.remove(); updateFormPreview(); } });
+
+    function readAdj() {
+      return Array.from($('adjList').children).map(div => ({
+        from: normT(div.querySelector('.aF').value), to: normT(div.querySelector('.aT').value), sign: Number(div.querySelector('.aS').value),
+        raw: div.querySelector('.aF').value.trim() + div.querySelector('.aT').value.trim()
+      }));
+    }
+    function updateFormPreview() {
+      $('rfErr').textContent = '';
+      // 加班分鐘
+      document.querySelectorAll('#recModal input.t24').forEach(el => el.classList.toggle('bad', !!el.value.trim() && !normT(el.value)));
+      const s = normT($('rfStart').value), e = normT($('rfEnd').value), box = $('rfMinutes');
+      if (($('rfStart').value.trim() && !s) || ($('rfEnd').value.trim() && !e)) box.innerHTML = '<span class="err">時間格式不對，請用 24 小時制 4 碼，例如 1730</span>';
+      else if (s && e) {
+        const m = toMin(e) - toMin(s);
+        if (m <= 0) box.innerHTML = '<span class="err">結束時間要晚於開始時間</span>';
+        else if (m >= 30) box.innerHTML = `<div class="warnbox">這筆是 ${m} 分鐘。本表只登記<b>未滿 30 分鐘</b>的零星加班，30 分鐘以上請依正式加班流程申請。</div>`;
+        else box.innerHTML = `加班 <span class="pill">${m} 分鐘</span>`;
+      } else box.innerHTML = '<span class="hint">填好開始與結束時間，會自動算出分鐘數</span>';
+      // 病人姓名遮罩
+      const pn = $('rfPatient').value.trim();
+      $('rfPatientHint').innerHTML = pn
+        ? `會存成：<b>${esc(maskName(pn))}</b>（完整姓名不會送出）`
+        : '為了個資保護，姓名只會存成遮罩後的樣子，例如：王家棉 → 王0棉';
+      const rt = reasonText({ chartNo: recKind === 'patient' ? $('rfChart').value.trim() : '', patient: recKind === 'patient' ? maskName(pn) : '', reason: $('rfReason').value.trim() });
+      $('rfPreview').innerHTML = rt ? '列印顯示：' + esc(rt) : '';
+      // 加補時間
+      Array.from($('adjList').children).forEach(div => {
+        const f = normT(div.querySelector('.aF').value), t = normT(div.querySelector('.aT').value), sg = Number(div.querySelector('.aS').value);
+        const r = div.querySelector('.aR');
+        if (f && t && toMin(t) > toMin(f)) r.innerHTML = `自動計算：<span class="pill">${sg < 0 ? '－' : '＋'}${fmtNum((toMin(t) - toMin(f)) / 60)} 小時</span>`;
+        else if (f && t) r.innerHTML = '<span class="err">結束要晚於開始</span>';
+        else r.textContent = '';
+      });
+      const adj = readAdj().filter(a => a.from && a.to && toMin(a.to) > toMin(a.from));
+      $('adjPreview').innerHTML = adj.length ? '列印顯示：' + esc(adjustText(adj)).replace(/\n/g, '<br>') : '';
+    }
+    $('recModal').addEventListener('input', updateFormPreview);
+    $('recModal').addEventListener('change', updateFormPreview);
+
+    function collectForm() {
+      const rec = {
+        id: editing.rec ? editing.rec.id : '',
+        date: $('rfDate').value, shiftCode: $('rfShift').value,
+        start: normT($('rfStart').value), end: normT($('rfEnd').value),
+        kind: recKind,
+        chartNo: recKind === 'patient' ? $('rfChart').value.trim() : '',
+        patient: recKind === 'patient' ? maskName($('rfPatient').value) : '',
+        reason: $('rfReason').value.trim(), adjust: readAdj()
+      };
+      if (editing.mode === 'admin') Object.assign(rec, { unit: $('rfUnit').value, empId: $('rfEmp').value.trim(), name: $('rfName').value.trim(), empType: $('rfType').value });
+      // 前端先檢查一次
+      if (editing.mode === 'admin' && (!rec.unit || !rec.empId || !rec.name)) return '請填寫單位、員工代號、姓名';
+      if (!rec.date) return '請選擇加班日期';
+      if (editing.mode !== 'admin') {
+        const pp = periodOf(rec.date);
+        if (isLocked(pp)) return `${pp.label}（${slashDate(pp.from).slice(5)}～${slashDate(pp.to).slice(5)}）已於 ${fmtDl(deadlineOf(pp))} 截止，不能再登記。需要更正請找管理者。`;
+      }
+      if (!rec.shiftCode) return '請選擇班別';
+      if (($('rfStart').value.trim() && !rec.start) || ($('rfEnd').value.trim() && !rec.end)) return '時間格式不對，請用 24 小時制 4 碼，例如 1730';
+      if (!rec.start || !rec.end) return '請填寫開始與結束時間';
+      const m = toMin(rec.end) - toMin(rec.start);
+      if (m <= 0) return '結束時間要晚於開始時間';
+      if (m >= 30) return '本表只登記未滿 30 分鐘的零星加班';
+      if (!rec.kind) { document.querySelector('.kind-row').classList.add('need'); return '請選擇加班類型：「和病人有關」或「其他加班事件」'; }
+      if (rec.kind === 'patient' && !rec.chartNo) return '和病人有關的加班，請填寫最後一位病人的病歷號';
+      if (!rec.reason) return '請填寫加班理由';
+      for (const a of rec.adjust) {
+        if (!a.from || !a.to) return a.raw && a.raw.length ? '加補時間格式不對或沒填完整，請用 24 小時制 4 碼，例如 1200～1230（不需要的話按「移除」）' : '加補時間沒填（不需要的話按「移除」）';
+        if (toMin(a.to) <= toMin(a.from)) return '加補時間的結束要晚於開始';
+      }
+      rec.adjust = rec.adjust.map(a => ({ from: a.from, to: a.to, sign: a.sign }));
+      return rec;
+    }
+
+    $('rfSave').addEventListener('click', async () => {
+      const rec = collectForm();
+      if (typeof rec === 'string') { showFormErr(rec); return; }
+      if (rec.kind === 'other' && PATIENT_WORDS.test(rec.reason) &&
+          !confirm('原因裡有提到「' + rec.reason.match(PATIENT_WORDS)[0] + '」，看起來可能和病人有關。\n\n確定這次是「其他加班事件」、不用填病歷號嗎？\n\n按「取消」回去補填病歷號。')) {
+        setKind('patient'); updateFormPreview(); $('rfChart').focus(); return;
+      }
+      $('rfSave').disabled = true; $('rfErr').textContent = '';
+      try {
+        if (editing.mode === 'admin') {
+          const saved = await api('adminSave', { token: adminToken, record: rec });
+          upsert(adminRecords, saved);
+          renderAdmin();
+        } else {
+          const saved = await api('saveRecord', { record: rec });
+          upsert(myRecords, saved);
+          renderStaff();
+        }
+        const wasAdmin = editing.mode === 'admin';
+        closeRecord();
+        toast(wasAdmin ? '已儲存' : '已儲存，積補時數記得上電腦 key OF00');
+      } catch (err) { showFormErr(err.message); handleAdminExpiry(err); }
+      $('rfSave').disabled = false;
+    });
+    $('rfDelete').addEventListener('click', async () => {
+      const r = editing.rec;
+      if (!confirm(`確定要刪除 ${slashDate(r.date)} ${r.start}–${r.end}（${r.name}）這筆紀錄嗎？`)) return;
+      try {
+        if (editing.mode === 'admin') {
+          await api('adminDelete', { token: adminToken, id: r.id });
+          adminRecords = adminRecords.filter(x => x.id !== r.id); renderAdmin();
+        } else {
+          await api('deleteRecord', { id: r.id });
+          myRecords = myRecords.filter(x => x.id !== r.id); renderStaff();
+        }
+        closeRecord(); toast('已刪除');
+      } catch (err) { $('rfErr').textContent = err.message; handleAdminExpiry(err); }
+    });
+    function upsert(list, rec) {
+      const i = list.findIndex(x => x.id === rec.id);
+      if (i >= 0) list[i] = rec; else list.push(rec);
+    }
+
+    /* ---------------- 管理者 ---------------- */
+    async function enterAdmin() {
+      $('staffView').classList.add('hidden');
+      $('adminView').classList.remove('hidden');
+      $('loading').classList.add('hidden');
+      $('backToStaff').innerHTML = ADMIN_ONLY ? '' : '<button class="ghost" id="backBtn">← 回到填報畫面</button>';
+      if (!ADMIN_ONLY) $('backBtn').addEventListener('click', () => { $('adminView').classList.add('hidden'); $('staffView').classList.remove('hidden'); });
+      adminToken = load('ot_admin');
+      if (adminToken) {
+        try { await startAdmin(); return; } catch (e) { adminToken = null; store('ot_admin', null); }
+      }
+      $('adminLoginCard').classList.remove('hidden');
+      $('adminMain').classList.add('hidden');
+    }
+    $('adminPwd').addEventListener('keydown', e => { if (e.key === 'Enter') $('adminLoginBtn').click(); });
+    $('adminLoginBtn').addEventListener('click', async () => {
+      $('adminLoginBtn').disabled = true;
+      try {
+        const d = await api('adminLogin', { password: $('adminPwd').value });
+        adminToken = d.token; store('ot_admin', adminToken);
+        $('adminPwd').value = '';
+        await startAdmin();
+      } catch (err) { alert(err.message); }
+      $('adminLoginBtn').disabled = false;
+    });
+    $('adminLogoutBtn').addEventListener('click', () => {
+      adminToken = null; store('ot_admin', null);
+      $('adminMain').classList.add('hidden'); $('adminLoginCard').classList.remove('hidden');
+    });
+    function handleAdminExpiry(err) {
+      if (/管理者登入已過期/.test(err.message)) { store('ot_admin', null); $('adminLogoutBtn').click(); }
+    }
+
+    async function startAdmin() {
+      if (!period) {
+        // 先用預設週期，載入設定後再校正
+        const saved = load('ot_period');
+        period = saved ? JSON.parse(saved) : null;
+      }
+      await reloadAdmin(true);
+      $('adminLoginCard').classList.add('hidden');
+      $('adminMain').classList.remove('hidden');
+    }
+    async function reloadAdmin(first) {
+      if (!period) period = periodOf(ymd(new Date()));
+      let d = await api('adminList', { token: adminToken, from: period.from, to: period.to });
+      shifts = d.shifts; units = d.units; settings = d.settings;
+      if (first && !load('ot_period')) {
+        const p = periodOf(ymd(new Date()));   // 用正確的週期開始日重算
+        if (p.from !== period.from || p.to !== period.to) {
+          period = p; d = await api('adminList', { token: adminToken, from: period.from, to: period.to });
+        }
+      }
+      adminRecords = d.records; setNow(d.now); reminder = d.reminder || null;
+      fillShiftSelect();
+      const keep = $('unitFilter').value;
+      fillSelect($('unitFilter'), [{ value: '', text: '全部單位' }].concat(units.map(u => ({ value: u, text: u }))));
+      $('unitFilter').value = units.includes(keep) ? keep : '';
+      renderAdmin();
+    }
+    function setPeriod(p) {
+      period = p; store('ot_period', JSON.stringify(p));
+      reloadAdmin(false).catch(err => { alert(err.message); handleAdminExpiry(err); });
+    }
+    $('prevPeriod').addEventListener('click', () => setPeriod(periodOf(period.from, -1)));
+    $('nextPeriod').addEventListener('click', () => setPeriod(periodOf(period.from, 1)));
+    $('fromDate').addEventListener('change', () => {
+      if (!$('fromDate').value) return;
+      setPeriod({ from: $('fromDate').value, to: period.to, label: '自訂期間' });
+    });
+    $('toDate').addEventListener('change', () => {
+      if (!$('toDate').value) return;
+      setPeriod({ from: period.from, to: $('toDate').value, label: '自訂期間' });
+    });
+    $('reloadBtn').addEventListener('click', () => reloadAdmin(false).then(() => toast('已更新')).catch(err => { alert(err.message); handleAdminExpiry(err); }));
+    $('unitFilter').addEventListener('change', renderAdmin);
+    $('sortMode').value = load('ot_sort') || 'date';
+    $('sortMode').addEventListener('change', () => { store('ot_sort', $('sortMode').value); renderAdmin(); });
+
+    function filtered() {
+      const u = $('unitFilter').value;
+      return sortRecs(adminRecords.filter(r => !u || r.unit === u), $('sortMode').value);
+    }
+
+    function renderAdmin() {
+      $('periodLabel').textContent = period.label;
+      if (period.label !== '自訂期間') {
+        const dl = deadlineOf(period);
+        $('periodLabel').textContent += isLocked(period) ? '（🔒 已截止）' : `（${fmtDl(dl)} 截止）`;
+      }
+      $('fromDate').value = period.from; $('toDate').value = period.to;
+      const list = filtered();
+      const sum = summarize(list);
+      $('stCount').textContent = list.length;
+      $('stPeople').textContent = sum.length;
+      $('stDays').textContent = sum.reduce((s, x) => s + x.days, 0);
+      $('stMin').textContent = sum.reduce((s, x) => s + x.minutes, 0);
+
+      let html = `<thead><tr><th>單位</th><th>員工代號</th><th>姓名</th><th>身分</th><th>加班日期</th><th>班別</th><th>工時</th>
+        <th>開始</th><th>結束</th><th>分鐘</th><th>病歷號 / 加班理由</th><th>加補時間</th><th>LINE名稱</th><th></th></tr></thead><tbody>`;
+      if (!list.length) html += '<tr><td colspan="14" class="empty">這段期間沒有紀錄</td></tr>';
+      list.forEach(r => {
+        html += `<tr><td>${esc(r.unit)}</td><td>${esc(r.empId)}</td><td>${esc(r.name)}</td><td>${esc(r.empType || '')}</td><td style="white-space:nowrap">${shortDate(r.date)}</td>
+          <td>${esc(r.shiftCode)}</td><td class="n">${r.shiftHours}</td><td>${esc(r.start)}</td><td>${esc(r.end)}</td><td class="n">${r.minutes}</td>
+          <td class="wr">${esc(reasonText(r))}</td><td class="pre">${esc(r.adjustText)}</td><td style="color:var(--muted)">${esc(r.lineName || '')}</td>
+          <td><button class="ghost" data-aedit="${esc(r.id)}">修改</button></td></tr>`;
+      });
+      $('adminTable').innerHTML = html + '</tbody>';
+
+      let sh = `<thead><tr><th>單位</th><th>員工代號</th><th>姓名</th><th>身分</th><th>加班天數</th><th>筆數</th><th>加班總分鐘</th><th>加補時數合計</th></tr></thead><tbody>`;
+      if (!sum.length) sh += '<tr><td colspan="8" class="empty">—</td></tr>';
+      sum.forEach(s => sh += `<tr><td>${esc(s.unit)}</td><td>${esc(s.empId)}</td><td>${esc(s.name)}</td><td>${esc(s.empType || '')}</td><td class="n">${s.days}</td><td class="n">${s.count}</td><td class="n">${s.minutes}</td><td class="n">${fmtAdj(s.adj)}</td></tr>`);
+      $('sumTable').innerHTML = sh + '</tbody>';
+    }
+    $('adminTable').addEventListener('click', e => {
+      const id = e.target.dataset.aedit;
+      if (id) openRecord('admin', adminRecords.find(r => r.id === id));
+    });
+    $('adminAddBtn').addEventListener('click', () => openRecord('admin', null));
+
+    /* ---- 設定 ---- */
+    $('settingsBtn').addEventListener('click', () => {
+      $('stTitle').value = settings.title; $('stSigners').value = settings.signers; $('stDay').value = settings.periodStartDay;
+      $('stLockDays').value = settings.lockDays; $('stLockTime').value = settings.lockTime || '23:55';
+      $('stRemindDays').value = settings.remindDays || ''; $('stRemindHour').value = settings.remindHour || 9;
+      $('stMonthEnd').checked = settings.monthEndRemind !== false;
+      renderRemStatus(); updateLockHint();
+      $('settingsModal').classList.remove('hidden');
+    });
+    $('stCancel').addEventListener('click', () => $('settingsModal').classList.add('hidden'));
+    function updateLockHint() {
+      const tmp = Object.assign({}, settings, { lockDays: $('stLockDays').value, lockTime: normT($('stLockTime').value) || '23:55' });
+      const save = settings; settings = tmp;
+      const p = closingPeriod();
+      $('stLockHint').textContent = `例：${p.label}（${slashDate(p.from).slice(5)}～${slashDate(p.to).slice(5)}）會在 ${fmtDl(deadlineOf(p))} 截止。截止後同仁不能新增、修改、刪除該期紀錄，管理者仍可修改。`;
+      settings = save;
+    }
+    ['stLockDays', 'stLockTime'].forEach(id => $(id).addEventListener('input', updateLockHint));
+    function renderRemStatus() {
+      const r = reminder || {};
+      const ok = '<span class="ok">✅</span>', no = '<span class="err">✗</span>';
+      $('remStatus').innerHTML =
+        `${r.hasToken ? ok : no} 提醒機器人 token ${r.hasToken ? '已設定' : '尚未設定（Code.gs 的 LINE_BOT_TOKEN）'}<br>` +
+        `${r.hasTrigger ? ok : no} 每日排程 ${r.hasTrigger ? '已開啟' : '尚未開啟（在 Apps Script 執行「設定自動提醒」）'}<br>` +
+        `${r.group ? ok : no} 綁定群組：${r.group ? '<b>' + esc(r.group.name || '（未命名群組）') + '</b>' : '尚未綁定（把機器人加入群組，在群組輸入「綁定加班提醒」）'}`;
+      $('remUnbind').disabled = !r.group;
+      $('remTest').disabled = !(r.hasToken && r.group);
+      $('remTest2').disabled = !(r.hasToken && r.group);
+    }
+    $('remTest2').addEventListener('click', async () => {
+      if (!confirm('要現在發一則「月底積補時數」測試提醒到群組「' + (reminder.group.name || '') + '」嗎？')) return;
+      try { await api('adminReminderTest', { token: adminToken, kind: 'monthEnd' }); toast('已發送測試提醒'); }
+      catch (err) { alert(err.message); handleAdminExpiry(err); }
+    });
+    $('remTest').addEventListener('click', async () => {
+      if (!confirm('要現在發一則「測試提醒」到群組「' + (reminder.group.name || '') + '」嗎？')) return;
+      try { await api('adminReminderTest', { token: adminToken }); toast('已發送測試提醒'); }
+      catch (err) { alert(err.message); handleAdminExpiry(err); }
+    });
+    $('remUnbind').addEventListener('click', async () => {
+      if (!confirm('確定解除綁定？解除後就不會再自動提醒，直到重新在群組輸入「綁定加班提醒」。')) return;
+      try { reminder = await api('adminReminderUnbind', { token: adminToken }); renderRemStatus(); toast('已解除綁定'); }
+      catch (err) { alert(err.message); handleAdminExpiry(err); }
+    });
+    $('stSave').addEventListener('click', async () => {
+      try {
+        const lt = normT($('stLockTime').value);
+        if (!lt) { alert('截止時刻格式不對，請用 24 小時制，例如 2355'); return; }
+        settings = await api('adminSaveSettings', { token: adminToken, settings: {
+          title: $('stTitle').value.trim(), signers: $('stSigners').value.trim(), periodStartDay: $('stDay').value,
+          lockDays: $('stLockDays').value, lockTime: lt,
+          remindDays: $('stRemindDays').value, remindHour: $('stRemindHour').value, monthEndRemind: $('stMonthEnd').checked } });
+        $('settingsModal').classList.add('hidden');
+        store('ot_period', null);
+        setPeriod(periodOf(ymd(new Date())));
+        toast('設定已儲存');
+      } catch (err) { alert(err.message); handleAdminExpiry(err); }
+    });
+
+    /* ---- 列印 ---- */
+    function periodText() {
+      const u = $('unitFilter').value;
+      return `統計期間：${slashDate(period.from)} ～ ${slashDate(period.to)}` + (u ? `　單位：${u}` : '');
+    }
+    function signHtml() {
+      const names = String(settings.signers || '').split(/[,，、]/).map(s => s.trim()).filter(Boolean);
+      return names.length ? `<div class="pr-sign">${names.map(n => `<div>${esc(n)}<span></span></div>`).join('')}</div>` : '';
+    }
+    function buildPrint() {
+      const list = filtered();
+      let h = `<div class="pr-page"><div class="pr-title">${esc(settings.title)}</div>
+        <div class="pr-sub"><span>${esc(periodText())}</span><span>列印日期：${slashDate(ymd(new Date()))}</span></div>
+        <table class="pr"><colgroup>
+          <col style="width:6%"><col style="width:6%"><col style="width:6.5%"><col style="width:4.5%"><col style="width:8.5%"><col style="width:5%"><col style="width:5%">
+          <col style="width:5.5%"><col style="width:5.5%"><col style="width:6%"><col style="width:26.5%"><col style="width:15%"></colgroup>
+        <thead><tr><th>單位</th><th>員工代號</th><th>姓名</th><th>身分</th><th>加班日期</th><th>班別</th><th>班別\n工時</th><th>開始\n時間</th><th>結束\n時間</th>
+        <th>加班\n分鐘</th><th>病歷號/加班理由</th><th>加補時間</th></tr></thead><tbody>`;
+      list.forEach(r => {
+        h += `<tr><td class="c">${esc(r.unit)}</td><td class="c">${esc(r.empId)}</td><td class="c">${esc(r.name)}</td><td class="c">${esc(r.empType || '')}</td><td class="c">${slashDate(r.date)}</td>
+          <td class="c">${esc(r.shiftCode)}</td><td class="c">${r.shiftHours}</td><td class="c">${esc(r.start)}</td><td class="c">${esc(r.end)}</td>
+          <td class="c">${r.minutes}</td><td class="wrap">${esc(reasonText(r))}</td><td class="pre c">${esc(r.adjustText)}</td></tr>`;
+      });
+      if (!list.length) h += '<tr><td colspan="12" class="c">（本期間無資料）</td></tr>';
+      h += `</tbody></table><div class="pr-note">※ 此表格上所記錄的積、補時數仍需上電腦 key OF00，此登記表僅提供核對，不代表協助申請。</div>${signHtml()}</div>`;
+
+      if ($('withSummary').checked && list.length) {
+        const sum = summarize(list);
+        const tot = sum.reduce((a, s) => ({ days: a.days + s.days, count: a.count + s.count, minutes: a.minutes + s.minutes }), { days: 0, count: 0, minutes: 0 });
+        h += `<div class="pr-page"><div class="pr-title">${esc(settings.title)}（每人合計）</div>
+          <div class="pr-sub"><span>${esc(periodText())}</span><span></span></div>
+          <table class="pr"><thead><tr><th>單位</th><th>員工代號</th><th>姓名</th><th>身分</th><th>加班天數</th><th>筆數</th><th>加班總分鐘</th><th>加補時數合計</th></tr></thead><tbody>`;
+        sum.forEach(s => h += `<tr><td class="c">${esc(s.unit)}</td><td class="c">${esc(s.empId)}</td><td class="c">${esc(s.name)}</td><td class="c">${esc(s.empType || '')}</td>
+          <td class="c">${s.days}</td><td class="c">${s.count}</td><td class="c">${s.minutes}</td><td class="c">${fmtAdj(s.adj)}</td></tr>`);
+        h += `<tr class="tot"><td class="c" colspan="4">合計（${sum.length} 人）</td><td class="c">${tot.days}</td><td class="c">${tot.count}</td><td class="c">${tot.minutes}</td><td></td></tr>`;
+        h += `</tbody></table>${signHtml()}</div>`;
+      }
+      $('printArea').innerHTML = h;
+    }
+    $('printBtn').addEventListener('click', () => { buildPrint(); setTimeout(() => window.print(), 50); });
+
+    /* ---- 匯出 Excel ---- */
+    function loadXlsx() {
+      if (window.XLSX) return Promise.resolve();
+      return new Promise((ok, bad) => {
+        const s = document.createElement('script');
+        s.src = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
+        s.onload = ok; s.onerror = () => bad(new Error('無法載入 Excel 元件，請檢查網路'));
+        document.head.appendChild(s);
+      });
+    }
+    $('xlsxBtn').addEventListener('click', async () => {
+      try {
+        await loadXlsx();
+        const list = filtered();
+        const head = ['單位', '員工代號', '姓名', '身分', '加班日期', '班別', '班別工時', '開始時間', '結束時間', '加班時數分鐘', '病歷號/加班理由', '加補時間'];
+        const aoa = [[settings.title], [periodText()], head];
+        list.forEach(r => aoa.push([r.unit, isNaN(r.empId) ? r.empId : Number(r.empId), r.name, r.empType || '', slashDate(r.date),
+          isNaN(r.shiftCode) ? r.shiftCode : Number(r.shiftCode), r.shiftHours, r.start, r.end, r.minutes, reasonText(r), r.adjustText]));
+        aoa.push([]);
+        const names = String(settings.signers || '').split(/[,，、]/).map(s => s.trim()).filter(Boolean);
+        const signRow = new Array(12).fill('');
+        names.forEach((n, i) => signRow[Math.floor(i * 12 / names.length)] = n);
+        aoa.push(signRow);
+        const ws = XLSX.utils.aoa_to_sheet(aoa);
+        ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 11 } }, { s: { r: 1, c: 0 }, e: { r: 1, c: 11 } }];
+        ws['!cols'] = [8, 9, 9, 6, 12, 7, 8, 9, 9, 10, 46, 18].map(w => ({ wch: w }));
+        const sum = summarize(list);
+        const ws2 = XLSX.utils.aoa_to_sheet([['單位', '員工代號', '姓名', '身分', '加班天數', '筆數', '加班總分鐘', '加補時數合計']]
+          .concat(sum.map(s => [s.unit, isNaN(s.empId) ? s.empId : Number(s.empId), s.name, s.empType || '', s.days, s.count, s.minutes, s.adj || ''])));
+        ws2['!cols'] = [8, 9, 9, 6, 9, 6, 11, 12].map(w => ({ wch: w }));
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, '加班明細');
+        XLSX.utils.book_append_sheet(wb, ws2, '每人合計');
+        const toD = parseYmd(period.to);
+        const tag = period.label === '自訂期間' ? period.from + '_' + period.to : (toD.getFullYear() - 1911) + String(toD.getMonth() + 1).padStart(2, '0');
+        const blob = new Blob([XLSX.write(wb, { bookType: 'xlsx', type: 'array' })],
+          { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `${settings.title}_${tag}.xlsx`;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      } catch (err) { alert(err.message); }
+    });
+  </script>
 </body>
 </html>
